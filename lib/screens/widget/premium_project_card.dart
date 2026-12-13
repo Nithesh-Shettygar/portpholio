@@ -1,234 +1,467 @@
+// screens/widget/premium_project_card.dart
+//
+// UPDATED: every project page now opens the new cinematic showcase
+// (project_showcase.dart). The old grid / detail / dribbble pages were
+// removed because nothing opens them any more.
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'dart:ui';
-import 'package:video_player/video_player.dart';
+import '../../utils/color.dart';
+import 'project_showcase.dart';
+
+const Color _kOrange = AppColors.orange;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────────────────────────────────────
+
+class ProjectData {
+  static const List<String> categoryLabels = [
+    'UI / UX DESIGN',
+    'DEVELOPED',
+    'IOT',
+  ];
+
+  static const List<List<String>> names = [
+    [
+      "Project\nNexus",
+      "Nuro\nScoler",
+      "Yenixa\n2025",
+      "Yenixa\n2026",
+      "NOVA\nGLASS",
+      "ZENITH\nXR",
+      "PULSE\nAR",
+      "NEXUS\nPRO",
+    ],
+    [
+      "Crowd Management\nApplication",
+      "Agriculture Management\nApplication",
+      "Placement\nPro",
+      "Barcode Shopping\nApplication",
+      "College Management\nPortal",
+      "VaidyaMithra\nMedical Kiosk",
+      "Mail Handling\nSoftware",
+      "Face Attendance\nSystem",
+    ],
+    [
+      "Smart Home\nHub",
+      "Weather\nStation",
+      "Soil Moisture\nMonitor",
+      "Air Quality\nSensor",
+      "Smart Door\nLock",
+      "Energy\nMeter",
+      "Water Level\nController",
+      "Pet Feeder\nBot",
+    ],
+  ];
+
+  static const List<List<String>> descriptions = [
+    [
+      "A next-generation flight tracking and aerodynamics visualization dashboard.",
+      "A dark-mode exclusive fin-tech dashboard prioritizing user privacy.",
+      "E-commerce platform for high-end optical gear with 3D rendering.",
+      "Solar energy management system interface tracking output.",
+      "Smart-glass OS interface prototype focusing on minimal eye-strain.",
+      "Extended Reality spatial computing environment for architects.",
+      "Augmented reality fitness application tracking biometrics.",
+      "Professional networking hub for creatives with secure messaging.",
+    ],
+    [
+      "An application for managing crowds and coordinating related operations.",
+      "An application for managing agriculture activities and information.",
+      "A placement management project for handling placement activities.",
+      "A shopping application that uses barcodes to identify products.",
+      "A portal for college information and management.",
+      "Medical kiosk software for recording patient case information.",
+      "Software for handling and organizing email.",
+      "A system for recording attendance using face recognition.",
+    ],
+    [
+      "Central hub controlling lights, fans and appliances over Wi-Fi with schedules and voice control.",
+      "Solar-powered station reporting temperature, humidity and rainfall to a live dashboard.",
+      "Field sensor network tracking soil moisture and auto-triggering drip irrigation.",
+      "Indoor air monitor tracking PM2.5, CO2 and VOCs with instant phone alerts.",
+      "Keyless entry with fingerprint, RFID and remote unlock from your phone.",
+      "Real-time power usage tracking per appliance with monthly insights.",
+      "Automatic overhead-tank control with dry-run protection and level alerts.",
+      "Scheduled pet feeding with portion control and a live camera feed.",
+    ],
+  ];
+
+  static const List<List<List<String>>> techStacks = [
+    [
+      ["Flutter"],
+      ["Flutter"],
+      ["Flutter"],
+      ["Flutter"],
+      ["Flutter"],
+      ["Flutter"],
+      ["Flutter"],
+      ["Flutter"],
+    ],
+    [
+      ["Flutter", "Python"],
+      ["HTML", "CSS", "JavaScript", "Python", "MongoDB"],
+      ["Flutter", "Python", "MySQL"],
+      ["Flutter", "Python", "MySQL"],
+      ["HTML", "CSS", "JavaScript", "Python", "MySQL"],
+      ["HTML", "CSS", "JavaScript", "Python", "MySQL"],
+      ["React", "Python", "ML"],
+      ["HTML", "CSS", "JavaScript", "Python", "MySQL"],
+    ],
+    [
+      ["Flutter", "ESP32", "MQTT"],
+      ["Arduino", "Flutter", "Firebase"],
+      ["ESP8266", "Flutter", "MQTT"],
+      ["ESP32", "Flutter", "Firebase"],
+      ["Arduino", "Flutter", "Bluetooth"],
+      ["ESP32", "Python", "MQTT"],
+      ["Arduino", "Flutter", "GSM"],
+      ["ESP32-CAM", "Flutter", "Firebase"],
+    ],
+  ];
+
+  static const String githubUrl = 'https://github.com/Nithesh-Shettygar';
+  static const List<String> uiUxVideos = [
+    'assets/video/0.mp4',
+    'assets/video/1.mp4',
+    'assets/video/nuro_scoler_watch.mp4',
+  ];
+
+  static const List<String> iotVideos = [
+    'assets/video/0.mp4',
+    'assets/video/1.mp4',
+    'assets/video/nuro_scoler_watch.mp4',
+  ];
+
+  static String uiUxVideo(int projectIndex) =>
+      uiUxVideos[projectIndex % uiUxVideos.length];
+
+  /// Video for any video-led category (0 = UI/UX, 2 = IoT).
+  static String videoFor(int category, int projectIndex) {
+    final list = category == 2 ? iotVideos : uiUxVideos;
+    return list[projectIndex % list.length];
+  }
+
+  /// One gallery photo per project. Replace these with real project
+  /// screenshots / hardware photos for a much stronger showcase.
+  static const List<String> showcaseFiles = [
+    '001.jpg',
+    '003.jpg',
+    '004.jpg',
+    '005.jpg',
+    '006.jpg',
+    '007.jpg',
+    '008.jpg',
+    '009.jpg',
+    '010.jpg',
+    '011.jpg',
+    '012.jpg',
+    '021.jpg',
+    '022.jpg',
+  ];
+
+  static String showcasePhoto(int projectIndex) =>
+      'assets/gallery/${showcaseFiles[projectIndex % showcaseFiles.length]}';
+  static const int galleryPhotoCount = 20;
+  static const List<String?> developmentImages = [
+    null, null, null, null, null, null, null, null,
+  ];
+
+  static int get projectCount => 8;
+
+  static String title(int cat, int i) =>
+      names[cat % names.length][i % names[cat % names.length].length]
+          .replaceAll('\n', ' ');
+
+  static String description(int cat, int i) =>
+      descriptions[cat % descriptions.length][i %
+          descriptions[cat % descriptions.length].length];
+
+  static List<String> stack(int cat, int i) =>
+      techStacks[cat % techStacks.length][i %
+          techStacks[cat % techStacks.length].length];
+
+  static List<String> uiUxPhotos(int projectIndex) => List.generate(4, (index) {
+    final photoNumber = (projectIndex * 4 + index) % galleryPhotoCount + 1;
+    return 'assets/gallery/${photoNumber.toString().padLeft(3, '0')}.jpg';
+  });
+
+  static String? developmentImage(int projectIndex) =>
+      developmentImages[projectIndex % developmentImages.length];
+}
+
+class _CatStyle {
+  final Color bg;
+  final Color border;
+  final Color text;
+  const _CatStyle(this.bg, this.border, this.text);
+
+  static _CatStyle of(int cat) {
+    switch (cat) {
+      case 1:
+        return const _CatStyle(_kOrange, AppColors.white, AppColors.black);
+      case 2:
+        return const _CatStyle(AppColors.white, _kOrange, AppColors.black);
+      default:
+        return const _CatStyle(AppColors.black, AppColors.white, _kOrange);
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CARD (on the landing page)
+// ─────────────────────────────────────────────────────────────────────────────
 
 class PremiumProjectCard extends StatefulWidget {
   final int index;
-  const PremiumProjectCard({super.key, required this.index});
+  final int categoryIndex; // 0: UI/UX, 1: Development, 2: IoT
+  final bool? forceHovered;
+
+  const PremiumProjectCard({
+    super.key,
+    required this.index,
+    this.categoryIndex = 0,
+    this.forceHovered,
+  });
 
   @override
   State<PremiumProjectCard> createState() => _PremiumProjectCardState();
 }
 
 class _PremiumProjectCardState extends State<PremiumProjectCard> {
-  bool isHovered = false;
-
-  // Data Lists
-  final List<String> projectNames = [
-    "Project\nNexus", "Nuro\nScoler", "Yenixa\n2025", "Yenixa\n2026",
-    "NOVA\nGLASS", "ZENITH\nXR", "PULSE\nAR", "NEXUS\nPRO",
-  ];
-
-  final List<String> projectDescriptions = [
-    "A next-generation flight tracking and aerodynamics visualization dashboard.",
-    "A dark-mode exclusive fin-tech dashboard prioritizing user privacy.",
-    "E-commerce platform for high-end optical gear with 3D rendering.",
-    "Solar energy management system interface tracking output.",
-    "Smart-glass OS interface prototype focusing on minimal eye-strain.",
-    "Extended Reality spatial computing environment for architects.",
-    "Augmented reality fitness application tracking biometrics.",
-    "Professional networking hub for creatives with secure messaging.",
-  ];
-
-  final List<List<String>> techStacks = [
-    ["Flutter", "WebGL"], ["React", "Node.js"], ["Flutter", "Three.js"], ["Vue.js", "AWS"],
-    ["Flutter", "C++"], ["Unity", "C#"], ["Swift", "ARKit"], ["Flutter", "Supabase"],
-  ];
-
-  final List<bool> videoIsLandscape = [true, true, false, true, false, true, false, true];
-
-  // --- POPUP DIALOG LOGIC ---
-  void _showProjectDetails(BuildContext context) {
-    final title = projectNames[widget.index % projectNames.length].replaceAll('\n', ' ');
-    final description = projectDescriptions[widget.index % projectDescriptions.length];
-    final tags = techStacks[widget.index % techStacks.length];
-    final isLandscape = videoIsLandscape[widget.index % videoIsLandscape.length];
-    final String videoPath = 'assets/videos/${widget.index % projectNames.length}.mp4';
-
-    showGeneralDialog(
-      context: context,
-      barrierColor: Colors.black87,
-      barrierDismissible: true,
-      barrierLabel: 'Dismiss',
-      transitionDuration: const Duration(milliseconds: 400),
-      pageBuilder: (context, animation, secondaryAnimation) {
-        final screenWidth = MediaQuery.of(context).size.width;
-        final dialogWidth = isLandscape ? 560.0 : 340.0;
-        final maxDialogWidth = screenWidth * 0.92;
-
-        return Center(
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              width: maxDialogWidth < dialogWidth ? maxDialogWidth : dialogWidth,
-              padding: const EdgeInsets.all(32),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0A0A0A),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0xFFF26A1B).withOpacity(0.5), width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFF26A1B).withOpacity(0.2),
-                    blurRadius: 50,
-                    spreadRadius: -10,
-                  ),
-                ],
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title.toUpperCase(),
-                            style: const TextStyle(
-                              fontFamily: 'gondens',
-                              fontSize: 32,
-                              color: Colors.white,
-                              letterSpacing: 2,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.close, color: Colors.white54),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: AspectRatio(
-                        aspectRatio: isLandscape ? 16 / 9 : 9 / 16,
-                        child: _ProjectVideoPlayer(assetPath: videoPath),
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-                    const Text(
-                      "OVERVIEW",
-                      style: TextStyle(fontFamily: 'gondens', color: Color(0xFFF26A1B), fontSize: 14, letterSpacing: 2),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      description,
-                      style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 14, height: 1.5),
-                    ),
-                    const SizedBox(height: 25),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: tags.map((tag) => Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.05),
-                          borderRadius: BorderRadius.circular(50),
-                          border: Border.all(color: Colors.white10),
-                        ),
-                        child: Text(tag, style: const TextStyle(color: Colors.white, fontSize: 11)),
-                      )).toList(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
+  bool _localHover = false;
+  bool get isHovered => widget.forceHovered ?? _localHover;
 
   @override
   Widget build(BuildContext context) {
     final bool isMobile = MediaQuery.of(context).size.width <= 800;
-    
-    // Previous Card UI Values
-    final double cardWidth = isMobile ? 128 : 200;
-    final double cardHeight = isMobile ? 172 : 260;
-    final double borderWidth = isMobile ? 6 : 10;
-    final double titleFontSize = isMobile ? 13 : 18;
+
+    final double cardWidth = isMobile ? 168 : 300;
+    final double cardHeight = isMobile ? 108 : 190;
+    final double borderWidth = isMobile ? 5 : 8;
+    final double cut = isMobile ? 14 : 24;
+    final double titleFontSize = isMobile ? 14 : 22;
+
+    final style = _CatStyle.of(widget.categoryIndex);
+    final title = ProjectData.title(widget.categoryIndex, widget.index);
 
     return MouseRegion(
-      onEnter: (_) => setState(() => isHovered = true),
-      onExit: (_) => setState(() => isHovered = false),
+      onEnter: (_) => setState(() => _localHover = true),
+      onExit: (_) => setState(() => _localHover = false),
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: () => _showProjectDetails(context),
+        onTap: () => openShowcase(
+          context,
+          category: widget.categoryIndex,
+          index: widget.index,
+        ),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 250),
           curve: Curves.easeOutCubic,
           width: cardWidth,
           height: cardHeight,
           transform: Matrix4.identity()
-            ..scale(isMobile ? 1.0 : (isHovered ? 1.05 : 1.0)),
+            ..scale(isMobile ? 1.0 : (isHovered ? 1.06 : 1.0)),
           transformAlignment: Alignment.center,
           decoration: BoxDecoration(
-            // Previous Gradient Style
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF111111),
-                Color(0xFF0B0B0B),
-                Color(0xFF050505),
-                Color(0xFF000000),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(20),
-            // Previous Border Style
-            border: Border.all(color: Colors.white, width: borderWidth),
+            boxShadow: [
+              BoxShadow(
+                color: (isHovered ? _kOrange : AppColors.white).withOpacity(
+                  isHovered ? 0.45 : 0.10,
+                ),
+                blurRadius: isHovered ? 34 : 18,
+                spreadRadius: isHovered ? 2 : 0,
+              ),
+            ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // Internal Hover Overlay
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        stops: const [0.0, 0.35, 0.7, 1.0],
-                        colors: [
-                          Colors.black.withOpacity(isHovered ? 0.15 : 0.08),
-                          Colors.black.withOpacity(isHovered ? 0.08 : 0.04),
-                          Colors.transparent,
-                          Colors.black.withOpacity(isHovered ? 0.25 : 0.15),
-                        ],
-                      ),
+          child: ClipPath(
+            clipper: _ChamferClipper(cut),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    style.border,
+                    Color.lerp(style.border, _kOrange, 0.35)!,
+                  ],
+                ),
+              ),
+              padding: EdgeInsets.all(borderWidth),
+              child: ClipPath(
+                clipper: _ChamferClipper(
+                  (cut - borderWidth * 1.4).clamp(4.0, cut),
+                ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color.lerp(style.bg, AppColors.white, 0.10)!,
+                        style.bg,
+                        Color.lerp(style.bg, AppColors.black, 0.25)!,
+                      ],
+                      stops: const [0.0, 0.45, 1.0],
                     ),
                   ),
-                ),
-                // Project Title
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      isMobile ? 10 : 16,
-                      isMobile ? 12 : 18,
-                      isMobile ? 10 : 16,
-                      0,
-                    ),
-                    child: Text(
-                      projectNames[widget.index % projectNames.length].replaceAll('\n', ' '),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'gondens', // Applied custom font
-                        fontSize: titleFontSize,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: isMobile ? 1.2 : 2,
-                        color: const Color(0xFFF26A1B), // Orange color from logic
-                        height: 1.1,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        height: cardHeight * 0.42,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                AppColors.white.withOpacity(
+                                  isHovered ? 0.22 : 0.14,
+                                ),
+                                AppColors.white.withOpacity(0.0),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      Positioned(
+                        top: -cardHeight * 0.25,
+                        bottom: -cardHeight * 0.25,
+                        left: cardWidth * 0.12,
+                        width: cardWidth * 0.30,
+                        child: Transform.rotate(
+                          angle: 0.5,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  AppColors.white.withOpacity(0.0),
+                                  AppColors.white.withOpacity(
+                                    isHovered ? 0.14 : 0.08,
+                                  ),
+                                  AppColors.white.withOpacity(0.0),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          height: 4,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                _kOrange.withOpacity(0.0),
+                                _kOrange,
+                                _kOrange.withOpacity(0.0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          isMobile ? 10 : 16,
+                          isMobile ? 10 : 14,
+                          isMobile ? 10 : 16,
+                          isMobile ? 10 : 14,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  (widget.index + 1)
+                                      .toString()
+                                      .padLeft(2, '0'),
+                                  style: TextStyle(
+                                    fontFamily: 'League Spartan',
+                                    fontSize: isMobile ? 10 : 12,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 2,
+                                    color: style.text.withOpacity(0.55),
+                                  ),
+                                ),
+                                const Spacer(),
+                                Container(
+                                  width: isMobile ? 7 : 9,
+                                  height: isMobile ? 7 : 9,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: isHovered
+                                        ? _kOrange
+                                        : style.text.withOpacity(0.5),
+                                    boxShadow: isHovered
+                                        ? [
+                                            BoxShadow(
+                                              color: _kOrange.withOpacity(0.8),
+                                              blurRadius: 8,
+                                            ),
+                                          ]
+                                        : [],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Expanded(
+                              child: Center(
+                                child: Text(
+                                  title,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'League Spartan',
+                                    fontSize: titleFontSize,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: isMobile ? 1.2 : 2,
+                                    color: style.text,
+                                    height: 1.15,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  'OPEN',
+                                  style: TextStyle(
+                                    fontFamily: 'League Spartan',
+                                    fontSize: isMobile ? 8 : 10,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 3,
+                                    color: style.text.withOpacity(
+                                      isHovered ? 0.9 : 0.45,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Icon(
+                                  Icons.arrow_outward,
+                                  size: isMobile ? 10 : 12,
+                                  color: style.text.withOpacity(
+                                    isHovered ? 0.9 : 0.45,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -237,43 +470,61 @@ class _PremiumProjectCardState extends State<PremiumProjectCard> {
   }
 }
 
-// Custom Video Player Component
-class _ProjectVideoPlayer extends StatefulWidget {
-  final String assetPath;
-  const _ProjectVideoPlayer({required this.assetPath});
+/// Chamfered corners (top-right + bottom-left cut) for the UFO cards.
+class _ChamferClipper extends CustomClipper<Path> {
+  final double cut;
+  const _ChamferClipper(this.cut);
 
   @override
-  State<_ProjectVideoPlayer> createState() => _ProjectVideoPlayerState();
+  Path getClip(Size size) {
+    final c = cut.clamp(0.0, math.min(size.width, size.height) / 2);
+    return Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width - c, 0)
+      ..lineTo(size.width, c)
+      ..lineTo(size.width, size.height)
+      ..lineTo(c, size.height)
+      ..lineTo(0, size.height - c)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant _ChamferClipper old) => old.cut != cut;
 }
 
-class _ProjectVideoPlayerState extends State<_ProjectVideoPlayer> {
-  late VideoPlayerController _controller;
-  bool _initialized = false;
+// ─────────────────────────────────────────────────────────────────────────────
+// NAVIGATION HELPERS  — all routes now lead to the new showcase
+// ─────────────────────────────────────────────────────────────────────────────
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = VideoPlayerController.asset(widget.assetPath)
-      ..initialize().then((_) {
-        if (mounted) {
-          setState(() => _initialized = true);
-          _controller.setLooping(true);
-          _controller.setVolume(0);
-          _controller.play();
-        }
-      });
-  }
+void openProjectsGallery(BuildContext context, {int initialCategory = 0}) {
+  openShowcase(context, category: initialCategory, index: 0);
+}
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+void openVideoShot(
+  BuildContext context, {
+  required int category,
+  required int index,
+}) {
+  openShowcase(context, category: category, index: index);
+}
 
-  @override
-  Widget build(BuildContext context) {
-    return _initialized
-        ? VideoPlayer(_controller)
-        : const Center(child: CircularProgressIndicator(color: Color(0xFFF26A1B)));
-  }
+void openUiUxShot(BuildContext context, {required int index}) {
+  openShowcase(context, category: 0, index: index);
+}
+
+void openProjectDetail(
+  BuildContext context, {
+  required int category,
+  required int index,
+}) {
+  openShowcase(context, category: category, index: index);
+}
+
+void openSectionPage(
+  BuildContext context, {
+  required int category,
+  required int index,
+  bool replace = false,
+}) {
+  openShowcase(context, category: category, index: index, replace: replace);
 }

@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'dart:ui' as ui;
 import 'dart:math' as math;
+import '../../utils/color.dart';
 
 // ╔══════════════════════════════════════════════════════════════════════════╗
 // ║                            T H E   S E I S M I C                           ║
 // ║              Ultra-thin vertical — wave behind centered icons              ║
 // ╚══════════════════════════════════════════════════════════════════════════╝
 
-const _kCyan = Color(0xFFF26A1B);
-const _kCyanDim = Color(0xFFFFBA92);
+const _kCyan = AppColors.orange;
+const _kCyanDim = AppColors.orange;
 
 // ───────────────────────────────────────────────────────────────────────────
 //  PUBLIC WIDGET
@@ -76,15 +77,15 @@ class _CustomNavBarState extends State<CustomNavBar>
         .map((c) => CurvedAnimation(parent: c, curve: Curves.easeOutCubic))
         .toList();
 
-    _ampCtrls[widget.currentIndex].value = 1.0;
+    _ampCtrls[widget.currentIndex.clamp(0, _total - 1)].value = 1.0;
   }
 
   @override
   void didUpdateWidget(CustomNavBar old) {
     super.didUpdateWidget(old);
     if (old.currentIndex != widget.currentIndex) {
-      _ampCtrls[old.currentIndex].reverse();
-      _ampCtrls[widget.currentIndex].forward();
+      _ampCtrls[old.currentIndex.clamp(0, _total - 1)].reverse();
+      _ampCtrls[widget.currentIndex.clamp(0, _total - 1)].forward();
       _burstIndex = widget.currentIndex;
       _burstCtrl.forward(from: 0);
     }
@@ -153,11 +154,11 @@ class _CustomNavBarState extends State<CustomNavBar>
               child: Container(
                 width: 30, // ← ultra-thin
                 decoration: BoxDecoration(
-                  color: Colors.black,
+                  color: AppColors.black,
                   // borderRadius: BorderRadius.circular(32),
                   border: const Border(
-                    left: BorderSide(color: Colors.white, width: 1),
-                    right: BorderSide(color: Colors.white, width: 1),
+                    left: BorderSide(color: AppColors.white, width: 1),
+                    right: BorderSide(color: AppColors.white, width: 1),
                   ),
                 ),
                 child: CustomPaint(
@@ -343,7 +344,7 @@ class _SeismicPainter extends CustomPainter {
           Offset(cx, cy),
           13 * burstProgress,
           Paint()
-            ..color = Colors.white.withOpacity(flashOpacity)
+            ..color = AppColors.white.withOpacity(flashOpacity)
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
         );
       }
@@ -351,7 +352,7 @@ class _SeismicPainter extends CustomPainter {
 
     // ── Subtle CRT scanlines along the wave strip ─────────────────────────
     final scanPaint = Paint()
-      ..color = Colors.white.withOpacity(0.016)
+      ..color = AppColors.white.withOpacity(0.016)
       ..strokeWidth = 0.5;
     for (double sx = baseX - 16; sx < size.width; sx += 3) {
       canvas.drawLine(Offset(sx, 0), Offset(sx, size.height), scanPaint);
@@ -415,12 +416,12 @@ class _SeismicItemState extends State<_SeismicItem>
   @override
   Widget build(BuildContext context) {
     final amp = widget.ampValue;
-    final iconColor = widget.isSelected ? _kCyan : Colors.white;
+    final iconColor = widget.isSelected ? _kCyan : AppColors.white;
 
     return MouseRegion(
       onEnter: (_) => widget.onHover(true),
       onExit: (_) => widget.onHover(false),
-      cursor: SystemMouseCursors.click,
+      cursor: SystemMouseCursors.none, // custom thread cursor draws the ring
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (_) => _pressCtrl.forward(),
@@ -455,7 +456,7 @@ class _SeismicItemState extends State<_SeismicItem>
                               gradient: RadialGradient(
                                 colors: [
                                   _kCyan.withOpacity(amp * 0.28),
-                                  Colors.transparent,
+                                  AppColors.transparent,
                                 ],
                               ),
                             ),
@@ -489,7 +490,7 @@ class _SeismicNavDemoState extends State<_SeismicNavDemo> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF050709),
+      backgroundColor: AppColors.black,
       body: Row(
         children: [
           // ── The navbar on the left ─────────────────────────────────────
@@ -521,8 +522,8 @@ class _SeismicNavDemoState extends State<_SeismicNavDemo> {
                   'Contact',
                 ][_index],
                 style: const TextStyle(
-                  fontFamily: 'Courier',
-                  color: Color(0xFFF26A1B),
+                  fontFamily: 'League Spartan',
+                  color: AppColors.orange,
                   fontSize: 11,
                   letterSpacing: 6,
                 ),

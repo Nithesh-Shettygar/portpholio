@@ -1,13 +1,31 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
+import 'scroll_reveal.dart';
+import '../../utils/resume_opener.dart';
+import '../../utils/color.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
-//  ABOUT SECTION  —  75% orange  |  25% black
+//  ABOUT SECTION  —  full-width orange panel
+//
+//  What changed vs. the previous version:
+//   • No more Spacer() splitting the layout into "top" and "bottom" with a hole
+//     in the middle. Everything is now ONE column, vertically centred, with a
+//     consistent rhythm, so the section reads as a single composition.
+//   • Statement is bigger and is the hero of the panel.
+//   • New "What I do" strip (3 columns, hairline dividers) fills the dead space
+//     with real information instead of decoration.
+//   • Content block is capped at 980px and centred vertically; on short or
+//     narrow screens the whole thing scales down instead of overflowing.
 // ══════════════════════════════════════════════════════════════════════════════
 
-const _kOrange = Color(0xFFF26A1B);
-const _kOrangeLo = Color(0xFFFF9A5C);
-const _kBlack = Color(0xFF080808);
+const _kOrange = AppColors.orange;
+
+/// Share of the screen width kept free on the right (desktop) so the floating
+/// sunglasses graphic never sits on top of the text.
+const double _kRightReserve = 0.22;
+
+/// Max width of the text column on desktop.
+const double _kContentMax = 980;
 
 class AboutSection extends StatefulWidget {
   final double screenHeight;
@@ -27,7 +45,6 @@ class _AboutSectionState extends State<AboutSection>
     with TickerProviderStateMixin {
   late AnimationController _revealCtrl;
   late AnimationController _floatCtrl;
-  late AnimationController _counterCtrl;
 
   bool _hasRevealed = false;
 
@@ -44,66 +61,36 @@ class _AboutSectionState extends State<AboutSection>
       vsync: this,
       duration: const Duration(seconds: 5),
     )..repeat(reverse: true);
+  }
 
-    _counterCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    );
-
-    Future.delayed(const Duration(milliseconds: 400), () {
-      if (mounted && !_hasRevealed) {
-        _hasRevealed = true;
-        _revealCtrl.forward().then((_) => _counterCtrl.forward());
-      }
-    });
+  /// Called once, when the section scrolls into view.
+  void _start() {
+    if (_hasRevealed || !mounted) return;
+    _hasRevealed = true;
+    _revealCtrl.forward();
   }
 
   @override
   void dispose() {
     _revealCtrl.dispose();
     _floatCtrl.dispose();
-    _counterCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    bool isMobile = widget.screenWidth <= 800;
+    final bool isMobile = widget.screenWidth <= 800;
 
-    if (isMobile) {
-      // Mobile: show only the content panel (hide lower image panel)
-      return SizedBox(
+    return OnVisible(
+      threshold: 0.8,
+      onVisible: _start,
+      child: SizedBox(
         height: widget.screenHeight,
         child: _OrangePanel(
           revealCtrl: _revealCtrl,
           floatCtrl: _floatCtrl,
-          counterCtrl: _counterCtrl,
-          isMobile: true,
+          isMobile: isMobile,
         ),
-      );
-    }
-
-    return SizedBox(
-      height: widget.screenHeight,
-      child: Row(
-        children: [
-          // ── LEFT  75%  orange ──────────────────────────────────────────
-          Expanded(
-            flex: 75,
-            child: _OrangePanel(
-              revealCtrl: _revealCtrl,
-              floatCtrl: _floatCtrl,
-              counterCtrl: _counterCtrl,
-              isMobile: false,
-            ),
-          ),
-
-          // ── RIGHT  25%  black ──────────────────────────────────────────
-          Expanded(
-            flex: 25,
-            child: _BlackPanel(revealCtrl: _revealCtrl, isMobile: false),
-          ),
-        ],
       ),
     );
   }
@@ -115,26 +102,115 @@ class _AboutSectionState extends State<AboutSection>
 class _OrangePanel extends StatelessWidget {
   final AnimationController revealCtrl;
   final AnimationController floatCtrl;
-  final AnimationController counterCtrl;
   final bool isMobile;
 
   const _OrangePanel({
     required this.revealCtrl,
     required this.floatCtrl,
-    required this.counterCtrl,
     required this.isMobile,
   });
 
   @override
   Widget build(BuildContext context) {
-    final horizontalPad = isMobile ? 24.0 : 80.0;
-    final verticalPad = isMobile ? 32.0 : 80.0;
+    final size = MediaQuery.sizeOf(context);
+
+    final double leftPad = isMobile ? 24 : 80;
+    final double rightPad =
+        isMobile ? 24 : math.max(80, size.width * _kRightReserve);
+    final double verticalPad = isMobile ? 24 : 48;
+
+    const button = _GhostButton(label: 'VIEW RESUME');
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // ── Title ───────────────────────────────────────────────────────────
+        RevealText(
+          'ABOUT ME.',
+          fit: true,
+          unit: RevealUnit.char,
+          stagger: const Duration(milliseconds: 55),
+          style: TextStyle(
+            fontFamily: 'selznick',
+            fontSize: isMobile ? 40 : 72,
+            fontWeight: FontWeight.normal,
+            color: AppColors.white,
+            height: 0.9,
+            letterSpacing: 0,
+          ),
+        ),
+
+        SizedBox(height: isMobile ? 16 : 22),
+
+        // ── Eyebrow ─────────────────────────────────────────────────────────
+        _RevealItem(
+          controller: revealCtrl,
+          delay: 0.15,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Transform.rotate(
+                angle: math.pi / 4,
+                child: Container(width: 7, height: 7, color: AppColors.white),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'A BIT ABOUT ME',
+                style: TextStyle(
+                  fontFamily: 'League Spartan',
+                  fontSize: 12,
+                  letterSpacing: 3.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.white.withOpacity(0.8),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Container(
+                width: isMobile ? 40 : 90,
+                height: 1,
+                color: AppColors.white.withOpacity(0.35),
+              ),
+            ],
+          ),
+        ),
+
+        SizedBox(height: isMobile ? 14 : 18),
+
+        // ── Statement (fills in word by word while scrolling) ───────────────
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: isMobile ? double.infinity : _kContentMax,
+          ),
+          child: _StatementText(isMobile: isMobile),
+        ),
+
+        SizedBox(height: isMobile ? 22 : 36),
+
+        // ── What I do ───────────────────────────────────────────────────────
+        _RevealItem(
+          controller: revealCtrl,
+          delay: 0.40,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: isMobile ? double.infinity : _kContentMax,
+            ),
+            child: _FocusStrip(isMobile: isMobile),
+          ),
+        ),
+
+        SizedBox(height: isMobile ? 22 : 32),
+
+        // ── CTA ─────────────────────────────────────────────────────────────
+        _RevealItem(controller: revealCtrl, delay: 0.55, child: button),
+      ],
+    );
 
     return Container(
       color: _kOrange,
       child: Stack(
         children: [
-          // ── Background noise texture ─────────────────────────────────
+          // Background texture
           Positioned.fill(
             child: AnimatedBuilder(
               animation: floatCtrl,
@@ -144,10 +220,10 @@ class _OrangePanel extends StatelessWidget {
             ),
           ),
 
-          // ── Large decorative "N" watermark ───────────────────────────
+          // Large decorative "N" watermark
           Positioned(
             right: -30,
-            bottom: -80,
+            bottom: isMobile ? -40 : -80,
             child: AnimatedBuilder(
               animation: floatCtrl,
               builder: (_, __) => Transform.translate(
@@ -155,10 +231,10 @@ class _OrangePanel extends StatelessWidget {
                 child: Text(
                   'N',
                   style: TextStyle(
-                    fontFamily: 'gondens',
-                    fontSize: 500,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white.withOpacity(0.04),
+                    fontFamily: 'selznick',
+                    fontSize: isMobile ? 320 : 500,
+                    fontWeight: FontWeight.normal,
+                    color: AppColors.white.withOpacity(0.04),
                     height: 1,
                   ),
                 ),
@@ -166,214 +242,26 @@ class _OrangePanel extends StatelessWidget {
             ),
           ),
 
-          // ── Diagonal accent line ──────────────────────────────────────
+          // Diagonal accent line
           Positioned.fill(child: CustomPaint(painter: _DiagonalLinePainter())),
 
-          // ── Main content ──────────────────────────────────────────────
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontalPad,
-              vertical: verticalPad,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Section label
-                // _RevealItem(
-                //   controller: revealCtrl,
-                //   delay: 0.0,
-                //   child: Row(
-                //     children: [
-                //       Container(width: 30, height: 2, color: Colors.white),
-                //       const SizedBox(width: 12),
-                //       Text(
-                //         '02 / ABOUT',
-                //         style: TextStyle(
-                //           fontFamily: 'Courier',
-                //           fontSize: 12,
-                //           letterSpacing: 4,
-                //           color: Colors.white.withOpacity(0.8),
-                //           fontWeight: FontWeight.bold,
-                //         ),
-                //       ),
-                //     ],
-                //   ),
-                // ),
-                const SizedBox(height: 20),
-
-                // ABOUT title — split stagger
-                _RevealItem(
-                  controller: revealCtrl,
-                  delay: 0.08,
-                  child: Text(
-                    'ABOUT ME.',
-                    style: TextStyle(
-                      fontFamily: 'gondens',
-                      fontSize: isMobile ? 30 : 60,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      height: 0.9,
-                      letterSpacing: 0,
-                    ),
-                  ),
-                ),
-
-                // _RevealItem(
-                //   controller: revealCtrl,
-                //   delay: 0.14,
-                //   child: Text(
-                //     'ME.',
-                //     style: TextStyle(
-                //       fontFamily: 'gondens',
-                //       fontSize: 100,
-                //       fontWeight: FontWeight.w900,
-                //       color: Colors.white.withOpacity(0.25),
-                //       height: 0.9,
-                //       letterSpacing: -2,
-                //     ),
-                //   ),
-                // ),
-                const SizedBox(height: 40),
-
-                // Updated Professional Description
-                _RevealItem(
-                  controller: revealCtrl,
-                  delay: 0.22,
-                  child: SizedBox(
-                    width: isMobile ? double.infinity : 600,
-                    child: Text(
-                      "I am a UI/UX designer and frontend developer who handles the full lifecycle of a product. I design intuitive user journeys and transform them into fast, responsive, and high-quality digital experiences.",
-                      style: TextStyle(
-                        fontSize: isMobile ? 15 : 18,
-                        fontFamily: 'Courier',
-                        color: Colors.white.withOpacity(0.85),
-                        height: 1.8,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 40),
-                _RevealItem(
-                  controller: revealCtrl,
-                  delay: 0.30,
-                  child: Wrap(
-                    spacing: 40,
-                    runSpacing: 20,
-                    children: [
-                      _ServiceItem(
-                        title: "UI/UX DESIGN",
-                        desc: "Wireframing, Prototyping, Visual Design",
-                      ),
-                      _ServiceItem(
-                        title: "FRONTEND DEV",
-                        desc: "Flutter, React, High-Performance Web",
-                      ),
-                      // _ServiceItem(
-                      //   title: "USER RESEARCH",
-                      //   desc: "Usability Testing, User Journeys",
-                      // ),
-                    ],
-                  ),
-                ),
-                if (isMobile) const SizedBox(height: 22) else const Spacer(),
-
-                // Improved Stats row with vertical dividers
-                _RevealItem(
-                  controller: revealCtrl,
-                  delay: 0.38,
-                  child: Wrap(
-                    spacing: 22,
-                    runSpacing: 14,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      _AnimatedStat(
-                        label: 'PROJECTS',
-                        targetValue: 8,
-                        suffix: '+',
-                        controller: counterCtrl,
-                      ),
-                      const SizedBox(width: 40),
-                      if (!isMobile)
-                        Container(width: 1, height: 50, color: Colors.white30),
-                      if (!isMobile) const SizedBox(width: 40),
-                      _AnimatedStat(
-                        label: 'MONTHS EXPERIENCE',
-                        targetValue: 8,
-                        suffix: '',
-                        controller: counterCtrl,
-                        delay: 0.15,
-                      ),
-                    ],
-                  ),
-                ),
-
-                SizedBox(height: isMobile ? 28 : 48),
-
-                // CTA row
-                _RevealItem(
-                  controller: revealCtrl,
-                  delay: 0.48,
-                  child: Row(
-                    children: [const _GhostButton(label: 'VIEW RESUME →')],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════════════════════════════════
-//  BLACK PANEL (IMAGE)
-// ══════════════════════════════════════════════════════════════════════════════
-class _BlackPanel extends StatelessWidget {
-  final AnimationController revealCtrl;
-  final bool isMobile;
-
-  const _BlackPanel({required this.revealCtrl, required this.isMobile});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: _kBlack,
-      child: Stack(
-        children: [
-          // Vertical orange accent stripe
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            child: Container(
-              width: 2,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    _kOrange.withOpacity(0.7),
-                    _kOrangeLo.withOpacity(0.5),
-                    Colors.transparent,
-                  ],
+          // Main content — always vertically centred; scales down (never
+          // overflows) when the window is short or narrow.
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                leftPad,
+                verticalPad,
+                rightPad,
+                verticalPad,
+              ),
+              child: LayoutBuilder(
+                builder: (context, box) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(width: box.maxWidth, child: content),
                 ),
               ),
-            ),
-          ),
-
-          // Subtle dot pattern
-          Positioned.fill(child: CustomPaint(painter: _BlackPanelDots())),
-
-          // Image Reveal
-          Center(
-            child: _RevealItem(
-              controller: revealCtrl,
-              delay: 0.4, // delayed so it appears after the text
-              child: _HoverImageProfile(isMobile: isMobile),
             ),
           ),
         ],
@@ -385,122 +273,6 @@ class _BlackPanel extends StatelessWidget {
 // ══════════════════════════════════════════════════════════════════════════════
 //  SMALL COMPONENTS
 // ══════════════════════════════════════════════════════════════════════════════
-
-/// Profile Image with B&W to Color hover effect
-class _HoverImageProfile extends StatefulWidget {
-  final bool isMobile;
-
-  const _HoverImageProfile({required this.isMobile});
-
-  @override
-  State<_HoverImageProfile> createState() => _HoverImageProfileState();
-}
-
-class _HoverImageProfileState extends State<_HoverImageProfile> {
-  bool _isHovered = false;
-
-  static const _greyscaleMatrix = <double>[
-    0.2126,
-    0.7152,
-    0.0722,
-    0,
-    0,
-    0.2126,
-    0.7152,
-    0.0722,
-    0,
-    0,
-    0.2126,
-    0.7152,
-    0.0722,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ];
-
-  static const _colorMatrix = <double>[
-    1,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      cursor: SystemMouseCursors.click,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 400),
-        curve: Curves.easeOutCubic,
-        // let the container size itself to the image
-        padding: EdgeInsets.zero,
-        decoration: BoxDecoration(
-          // remove border completely
-          boxShadow: [
-            BoxShadow(
-              color: _isHovered ? _kOrange.withOpacity(0.3) : Colors.black45,
-              blurRadius: _isHovered ? 30 : 15,
-              spreadRadius: 2,
-            ),
-          ],
-        ),
-        // Clip to ensure the image doesn't overflow any transforms
-        child: ClipRect(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 400),
-            // Slight zoom-in effect on hover
-            transform: Matrix4.identity()..scale(_isHovered ? 1.05 : 1.0),
-            transformAlignment: Alignment.center,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 0, end: _isHovered ? 1.0 : 0.0),
-              duration: const Duration(milliseconds: 400),
-              builder: (context, value, child) {
-                // Interpolate between greyscale and full color matrices
-                List<double> currentMatrix = List.generate(20, (index) {
-                  return _greyscaleMatrix[index] +
-                      (_colorMatrix[index] - _greyscaleMatrix[index]) * value;
-                });
-
-                return ColorFiltered(
-                  colorFilter: ColorFilter.matrix(currentMatrix),
-                  child: SizedBox(
-                    width: widget.isMobile ? 210 : 320,
-                    child: Image.asset(
-                      'assets/images/nithesh1.png',
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// Slides and fades in from below with a delay
 class _RevealItem extends StatelessWidget {
@@ -536,62 +308,87 @@ class _RevealItem extends StatelessWidget {
   }
 }
 
-// ── Animated counter stat ─────────────────────────────────────────────────────
-class _AnimatedStat extends StatelessWidget {
-  final String label;
-  final int targetValue;
-  final String suffix;
-  final AnimationController controller;
-  final double delay;
+// ── "What I do" strip ─────────────────────────────────────────────────────────
+// Three columns separated by hairlines (not three identical cards) so it reads
+// as part of the text column. Edit the titles in _items.
+class _FocusStrip extends StatelessWidget {
+  final bool isMobile;
+  const _FocusStrip({required this.isMobile});
 
-  const _AnimatedStat({
-    required this.label,
-    required this.targetValue,
-    required this.suffix,
-    required this.controller,
-    this.delay = 0.0,
-  });
+  static const _items = [
+    (icon: Icons.dashboard_customize_rounded, title: 'UI / UX'),
+    (icon: Icons.grid_view_rounded, title: 'Design system'),
+    (icon: Icons.code_rounded, title: 'Front-end development'),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width <= 800;
+    final line = AppColors.white.withOpacity(0.3);
 
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (_, __) {
-        final raw = ((controller.value - delay) / (1.0 - delay)).clamp(
-          0.0,
-          1.0,
-        );
-        final t = Curves.easeOutCubic.transform(raw);
-        final val = (targetValue * t).round();
-        return Column(
+    Widget item(int i) {
+      final it = _items[i];
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: const BoxDecoration(
+              color: AppColors.black,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(it.icon, size: 18, color: AppColors.white),
+          ),
+          const SizedBox(width: 14),
+          Flexible(
+            child: Text(
+              it.title,
+              maxLines: 1,
+              softWrap: !isMobile ? false : true,
+              style: const TextStyle(
+                fontFamily: 'League Spartan',
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.white,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (isMobile) {
+      return Container(
+        padding: const EdgeInsets.only(top: 18),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '$val$suffix',
-              style: TextStyle(
-                fontFamily: 'gondens',
-                fontSize: isMobile ? 42 : 60,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
-                height: 1,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Courier',
-                fontSize: 10,
-                letterSpacing: 2.5,
-                color: Colors.white.withOpacity(0.6),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            for (var i = 0; i < _items.length; i++) ...[
+              item(i),
+              if (i != _items.length - 1) const SizedBox(height: 16),
+            ],
           ],
-        );
-      },
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.only(top: 24),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          for (var i = 0; i < _items.length; i++) ...[
+            item(i),
+            if (i != _items.length - 1)
+              Container(width: 1, height: 38, color: line),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -610,33 +407,183 @@ class _GhostButtonState extends State<_GhostButton> {
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
+      cursor: SystemMouseCursors.none, // custom thread cursor draws the ring
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 32,
-          vertical: 16,
-        ), // Made button larger
-        decoration: BoxDecoration(
-          color: _hovered ? Colors.white : Colors.black,
-          border: Border.all(
-            color: _hovered ? Colors.white : Colors.black,
-            width: 1.5,
+      child: GestureDetector(
+        onTap: () => openResumePdf(context),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+          decoration: BoxDecoration(
+            color: _hovered ? AppColors.white : AppColors.black,
+            border: Border.all(
+              color: _hovered ? AppColors.white : AppColors.black,
+              width: 1.5,
+            ),
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: _hovered
+                ? [
+                    const BoxShadow(
+                      color: AppColors.black45,
+                      blurRadius: 18,
+                      offset: Offset(0, 8),
+                    ),
+                  ]
+                : null,
           ),
-          borderRadius: BorderRadius.circular(30),
-        ),
-        child: Text(
-          widget.label,
-          style: TextStyle(
-            fontFamily: 'Courier',
-            fontSize: 12,
-            letterSpacing: 3,
-            fontWeight: FontWeight.w900,
-            color: _hovered ? Colors.black : Colors.white,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.label,
+                style: TextStyle(
+                  fontFamily: 'League Spartan',
+                  fontSize: 12,
+                  letterSpacing: 3,
+                  fontWeight: FontWeight.normal,
+                  color: _hovered ? AppColors.black : AppColors.white,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Transform.translate(
+                offset: Offset(_hovered ? 6 : 0, 0),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 16,
+                  color: _hovered ? AppColors.black : AppColors.white,
+                ),
+              ),
+            ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ── Scroll-fill statement: words fill in while scrolling.
+class _StatementText extends StatefulWidget {
+  final bool isMobile;
+
+  const _StatementText({required this.isMobile});
+
+  @override
+  State<_StatementText> createState() => _StatementTextState();
+}
+
+class _StatementTextState extends State<_StatementText> {
+  final GlobalKey _key = GlobalKey();
+  ScrollPosition? _pos;
+  double _progress = 0;
+
+  static const _words = [
+    'I',
+    'believe',
+    'great',
+    'work',
+    'needs',
+    'focus.',
+    'I',
+    'design',
+    'intuitive',
+    'user',
+    'journeys',
+    'and',
+    'turn',
+    'them',
+    'into',
+    'fast,',
+    'responsive,',
+    'high-quality',
+    'digital',
+    'experiences.',
+  ];
+
+  // Accent words pop in black on the orange panel.
+  static const _accent = {5, 8, 9, 10, 15, 16};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = Scrollable.maybeOf(context)?.position;
+    if (next != _pos) {
+      _pos?.removeListener(_update);
+      _pos = next;
+      _pos?.addListener(_update);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _update();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _pos?.removeListener(_update);
+    super.dispose();
+  }
+
+  void _update() {
+    if (!mounted) return;
+    final ctx = _key.currentContext;
+    final pos = _pos;
+    if (ctx == null || pos == null || !pos.hasPixels) return;
+    final box = ctx.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return;
+    final y = box.localToGlobal(Offset.zero).dy;
+    final vh = MediaQuery.sizeOf(context).height;
+    // 0 while the text is still below the fold, 1 once it has travelled up to
+    // ~40% of the viewport height (so it is always complete when the section
+    // is fully in view).
+    final p = ((vh * 0.95 - y) / (vh * 0.55)).clamp(0.0, 1.0);
+    if ((p - _progress).abs() > 0.002) setState(() => _progress = p);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Letter-by-letter reveal: every character starts fully INVISIBLE and
+    // fades in as the user scrolls, like a wave travelling through the text.
+    final total = _words.fold<int>(0, (sum, w) => sum + w.length);
+    const soft = 8.0; // how many letters are mid-fade at the same moment
+    final progress = _progress * (total + soft);
+
+    final baseStyle = TextStyle(
+      fontFamily: 'Yellowtail',
+      fontSize: widget.isMobile ? 28 : 52,
+      fontWeight: FontWeight.normal,
+      height: 1.25,
+      letterSpacing: 0.6,
+    );
+
+    int offset = 0;
+    final words = <Widget>[];
+    for (var w = 0; w < _words.length; w++) {
+      final word = _words[w];
+      final Color base = _accent.contains(w) ? AppColors.black : AppColors.white;
+
+      // One Text.rich per word (not per letter) so the script font keeps its
+      // joins/kerning and words never break across lines.
+      final spans = <InlineSpan>[];
+      for (var c = 0; c < word.length; c++) {
+        final t = Curves.easeOut.transform(
+          ((progress - (offset + c)) / soft).clamp(0.0, 1.0),
+        );
+        spans.add(
+          TextSpan(text: word[c], style: TextStyle(color: base.withOpacity(t))),
+        );
+      }
+      offset += word.length;
+      words.add(Text.rich(TextSpan(style: baseStyle, children: spans)));
+    }
+
+    return Container(
+      key: _key,
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.start,
+        spacing: widget.isMobile ? 8 : 14,
+        runSpacing: widget.isMobile ? 2 : 4,
+        children: words,
       ),
     );
   }
@@ -655,7 +602,7 @@ class _OrangeTexturePainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.5
-      ..color = Colors.white.withOpacity(0.05);
+      ..color = AppColors.white.withOpacity(0.05);
 
     for (int row = 0; row < 12; row++) {
       final y0 = row * (size.height / 11);
@@ -682,7 +629,7 @@ class _DiagonalLinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withOpacity(0.06)
+      ..color = AppColors.white.withOpacity(0.06)
       ..strokeWidth = 1;
     canvas.drawLine(
       Offset(size.width * 0.55, 0),
@@ -693,61 +640,11 @@ class _DiagonalLinePainter extends CustomPainter {
       Offset(size.width * 0.60, 0),
       Offset(size.width, size.height * 0.38),
       Paint()
-        ..color = Colors.white.withOpacity(0.03)
+        ..color = AppColors.white.withOpacity(0.03)
         ..strokeWidth = 0.5,
     );
   }
 
   @override
   bool shouldRepaint(_) => false;
-}
-
-class _BlackPanelDots extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withOpacity(0.04);
-    const spacing = 22.0;
-    for (double x = spacing; x < size.width; x += spacing) {
-      for (double y = spacing; y < size.height; y += spacing) {
-        canvas.drawCircle(Offset(x, y), 1, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
-}
-class _ServiceItem extends StatelessWidget {
-  final String title;
-  final String desc;
-
-  const _ServiceItem({required this.title, required this.desc});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
-            fontFamily: 'Courier',
-            fontSize: 14,
-            letterSpacing: 1.5,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          desc,
-          style: TextStyle(
-            color: Colors.white.withOpacity(0.6),
-            fontFamily: 'Courier',
-            fontSize: 12,
-          ),
-        ),
-      ],
-    );
-  }
 }

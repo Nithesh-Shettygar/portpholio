@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:nithesh/screens/widget/interactive_tilt.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:flutter_svg/flutter_svg.dart'; // Import flutter_svg
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'scroll_reveal.dart';
+import '../../utils/color.dart';
 
 class ContactSection extends StatefulWidget {
   final double screenWidth;
@@ -41,161 +44,184 @@ class _ContactSectionState extends State<ContactSection>
     bool isMobile = widget.screenWidth <= 800;
 
     // Dynamic sizing based on screen
-    double titleSize = isMobile
-        ? (widget.screenWidth < 380 ? 44 : 52)
-        : 130;
+    double titleSize = isMobile ? (widget.screenWidth < 380 ? 44 : 52) : 130;
     double letterSpace = isMobile ? 2 : 10;
 
     // Calculate indents for the cascade effect
     double step2Indent = isMobile ? 12 : widget.screenWidth * 0.08;
     double step3Indent = isMobile ? 24 : widget.screenWidth * 0.16;
 
+    final base = TextStyle(
+      fontSize: titleSize,
+      fontFamily: 'selznick',
+      fontWeight: FontWeight.normal,
+      letterSpacing: letterSpace,
+    );
+
     return Container(
-      color: const Color(0xFF111111),
+      color: AppColors.black,
       padding: EdgeInsets.fromLTRB(
         widget.screenWidth > 900 ? widget.screenWidth * 0.1 : 20,
-        isMobile ? 90 : 150,
+        isMobile ? 70 : 110, // was 90 / 150
         widget.screenWidth > 900 ? widget.screenWidth * 0.1 : 20,
-        50,
+        isMobile ? 36 : 40, // was 50
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // INTRO TEXT WITH PULSE
-          Row(
-            children: [
-              AnimatedBuilder(
-                animation: _pulseController,
-                builder: (context, child) {
-                  return Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF26A1B),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(
-                            0xFFF26A1B,
-                          ).withOpacity(0.6 * _pulseController.value),
-                          blurRadius: 10 * _pulseController.value,
-                          spreadRadius: 4 * _pulseController.value,
-                        ),
-                      ],
+          RevealBox(
+            dy: 20,
+            child: Row(
+              children: [
+                AnimatedBuilder(
+                  animation: _pulseController,
+                  builder: (context, child) {
+                    return Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: AppColors.orange,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.orange.withOpacity(
+                              0.6 * _pulseController.value,
+                            ),
+                            blurRadius: 10 * _pulseController.value,
+                            spreadRadius: 4 * _pulseController.value,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(width: 16),
+                Flexible(
+                  child: Text(
+                    'Got a project in mind?',
+                    style: TextStyle(
+                      fontFamily: 'Yellowtail',
+                      fontWeight: FontWeight.normal,
+                      color: AppColors.orange,
+                      fontSize: 26,
                     ),
-                  );
-                },
-              ),
-              const SizedBox(width: 16),
-              Text(
-                "GOT A PROJECT IN MIND?",
-                style: TextStyle(
-                  fontFamily: 'Courier',
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white.withOpacity(0.5),
-                  letterSpacing: 2,
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 40),
-
-          // CASCADING TYPOGRAPHY
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "LET'S BUILD",
-                style: TextStyle(
-                  fontSize: titleSize,
-                  fontFamily: 'gondens',
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                  height: 0.9,
-                  letterSpacing: letterSpace,
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.only(left: step2Indent),
-                child: Text(
-                  "SOMETHING",
-                  style: TextStyle(
-                    fontSize: titleSize,
-                    fontFamily: 'gondens',
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white.withOpacity(0.15),
-                    height: 0.86,
-                    letterSpacing: letterSpace,
                   ),
                 ),
-              ),
-              Padding(
-                padding: EdgeInsets.only(left: step3Indent),
-                child: Text(
-                  "EXTRAORDINARY.",
-                  style: TextStyle(
-                    fontSize: isMobile ? titleSize * 0.84 : titleSize,
-                    fontFamily: 'gondens',
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFFF26A1B),
-                    height: 0.86,
-                    letterSpacing: letterSpace,
+              ],
+            ),
+          ),
+          SizedBox(height: isMobile ? 32 : 28), // was 40
+
+          // CASCADING TYPOGRAPHY – one FittedBox scales all 3 lines together,
+          // so the cascade stays aligned and never overflows.
+          ScrollParallax(
+            shift: 20,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  RevealText(
+                    "LET'S BUILD",
+                    stagger: const Duration(milliseconds: 110),
+                    style: base.copyWith(color: AppColors.white, height: 0.9),
                   ),
-                ),
+                  Padding(
+                    padding: EdgeInsets.only(left: step2Indent),
+                    child: RevealText(
+                      "SOMETHING",
+                      delay: const Duration(milliseconds: 200),
+                      stagger: const Duration(milliseconds: 110),
+                      style: base.copyWith(
+                        color: AppColors.white.withOpacity(0.15),
+                        height: 0.86,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.only(left: step3Indent),
+                    child: RevealText(
+                      "EXTRAORDINARY.",
+                      delay: const Duration(milliseconds: 400),
+                      style: base.copyWith(
+                        fontSize: isMobile ? titleSize * 0.84 : titleSize,
+                        color: AppColors.orange,
+                        height: 0.86,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
 
-          SizedBox(height: isMobile ? 60 : 120),
-          Container(
-            height: 1,
-            width: double.infinity,
-            color: Colors.white.withOpacity(0.1),
+          SizedBox(height: isMobile ? 44 : 80), // was 60 / 120
+          RevealBox(
+            dy: 0,
+            child: Container(
+              height: 1,
+              width: double.infinity,
+              color: AppColors.white.withOpacity(0.1),
+            ),
           ),
-          SizedBox(height: isMobile ? 45 : 80),
+          SizedBox(height: isMobile ? 32 : 52), // was 45 / 80
 
           // INTERACTIVE TEXT EMAIL BUTTON
-          MouseRegion(
-            onEnter: (_) => setState(() => isEmailHovered = true),
-            onExit: (_) => setState(() => isEmailHovered = false),
-            cursor: SystemMouseCursors.click,
+          RevealBox(
+            child: MouseRegion(
+              onEnter: (_) => setState(() => isEmailHovered = true),
+              onExit: (_) => setState(() => isEmailHovered = false),
+              cursor: SystemMouseCursors.none, // custom cursor draws the ring
+              child: isMobile
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildEmailText(isMobile),
+                        const SizedBox(height: 14),
+                        _buildEmailArrow(isMobile),
+                      ],
+                    )
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          _buildEmailText(isMobile),
+                          const SizedBox(width: 20),
+                          _buildEmailArrow(isMobile),
+                        ],
+                      ),
+                    ),
+            ),
+          ),
+
+          SizedBox(height: isMobile ? 50 : 76), // was 70 / 120
+
+          // FOOTER: SOCIALS & COPYRIGHT
+          RevealBox(
+            dy: 20,
             child: isMobile
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildEmailText(isMobile),
-                      const SizedBox(height: 14),
-                      _buildEmailArrow(isMobile),
+                      _buildSocialLinks(isMobile),
+                      const SizedBox(height: 32),
+                      _buildCopyright(),
                     ],
                   )
                 : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _buildEmailText(isMobile),
+                      Flexible(child: _buildCopyright()),
                       const SizedBox(width: 20),
-                      _buildEmailArrow(isMobile),
+                      _buildSocialLinks(isMobile),
                     ],
                   ),
           ),
-
-          SizedBox(height: isMobile ? 70 : 120),
-
-          // FOOTER: SOCIALS & COPYRIGHT
-          isMobile
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildSocialLinks(isMobile),
-                    const SizedBox(height: 40),
-                    _buildCopyright(),
-                  ],
-                )
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [_buildCopyright(), _buildSocialLinks(isMobile)],
-                ),
         ],
       ),
     );
@@ -206,10 +232,10 @@ class _ContactSectionState extends State<ContactSection>
       duration: const Duration(milliseconds: 300),
       style: TextStyle(
         fontSize: isMobile ? 24 : 64,
-        fontFamily: 'gondens',
-        fontWeight: FontWeight.w600,
+        fontFamily: 'selznick',
+        fontWeight: FontWeight.normal,
         letterSpacing: isMobile ? 1.2 : 4,
-        color: isEmailHovered ? Colors.white : Colors.white70,
+        color: isEmailHovered ? AppColors.white : AppColors.white70,
       ),
       child: const Text("nitheshs829@gmail.com"),
     );
@@ -236,7 +262,7 @@ class _ContactSectionState extends State<ContactSection>
             curve: Curves.easeOutQuint,
             height: 4,
             width: isEmailHovered ? (isMobile ? 220 : 500) : 0,
-            color: const Color(0xFFF26A1B),
+            color: AppColors.orange,
           ),
         ),
       ],
@@ -252,26 +278,27 @@ class _ContactSectionState extends State<ContactSection>
         opacity: isEmailHovered ? 1.0 : 0.0,
         child: Icon(
           Icons.arrow_forward_rounded,
-          color: const Color(0xFFF26A1B),
+          color: AppColors.orange,
           size: isMobile ? 32 : 64,
         ),
       ),
     );
   }
 
-  // --- UPDATED SOCIAL LINKS SECTION FOR SVG ---
   Widget _buildSocialLinks(bool isMobile) {
+    // Native font icons (Font Awesome) render identically on mobile, web
+    // and desktop — unlike the SVG logos, which showed up broken.
     const icons = [
       _HoverIconLink(
-        svgPath: 'assets/icons/github.svg',
+        icon: FontAwesomeIcons.github,
         url: "https://github.com/YOUR_PROFILE_HERE",
       ),
       _HoverIconLink(
-        svgPath: 'assets/icons/linkedin.svg',
-        url: "https://www.linkedin.com/in/YOUR_PROFILE_HERE",
+        icon: FontAwesomeIcons.linkedinIn,
+        url: "https://www.linkedin.com/in/nitheshshettygar",
       ),
       _HoverIconLink(
-        svgPath: 'assets/icons/instagram.svg',
+        icon: FontAwesomeIcons.instagram,
         url: "https://www.instagram.com/YOUR_PROFILE_HERE",
       ),
     ];
@@ -279,21 +306,12 @@ class _ContactSectionState extends State<ContactSection>
     if (isMobile) {
       return Row(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: const [
-          _HoverIconLink(
-            svgPath: 'assets/icons/github.svg',
-            url: "https://github.com/YOUR_PROFILE_HERE",
-          ),
-          SizedBox(width: 25),
-          _HoverIconLink(
-            svgPath: 'assets/icons/linkedin.svg',
-            url: "https://www.linkedin.com/in/YOUR_PROFILE_HERE",
-          ),
-          SizedBox(width: 25),
-          _HoverIconLink(
-            svgPath: 'assets/icons/instagram.svg',
-            url: "https://www.instagram.com/YOUR_PROFILE_HERE",
-          ),
+        children: [
+          icons[0],
+          const SizedBox(width: 25),
+          icons[1],
+          const SizedBox(width: 25),
+          icons[2],
         ],
       );
     }
@@ -305,21 +323,21 @@ class _ContactSectionState extends State<ContactSection>
     return Text(
       "© ${DateTime.now().year} NITHESH. ALL RIGHTS RESERVED.",
       style: TextStyle(
-        fontFamily: 'Courier',
+        fontFamily: 'League Spartan',
         fontSize: 12,
-        color: Colors.white.withOpacity(0.4),
+        color: AppColors.white.withOpacity(0.4),
         letterSpacing: 1,
       ),
     );
   }
 }
 
-// --- UPDATED WIDGET FOR SVG HOVER & LAUNCHING ---
+// --- WIDGET FOR ICON HOVER & LAUNCHING ---
 class _HoverIconLink extends StatefulWidget {
-  final String svgPath;
+  final FaIconData icon;
   final String url;
 
-  const _HoverIconLink({required this.svgPath, required this.url});
+  const _HoverIconLink({required this.icon, required this.url});
 
   @override
   State<_HoverIconLink> createState() => _HoverIconLinkState();
@@ -342,24 +360,36 @@ class _HoverIconLinkState extends State<_HoverIconLink> {
     return MouseRegion(
       onEnter: (_) => setState(() => isHovered = true),
       onExit: (_) => setState(() => isHovered = false),
-      cursor: SystemMouseCursors.click,
+      cursor: SystemMouseCursors.none, // custom cursor draws the ring
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: _launchUrl,
-        child: AnimatedContainer(
+        child: AnimatedScale(
+          scale: isHovered ? 1.12 : 1.0,
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
-          // Slightly scale up the icon when hovered
-          transform: Matrix4.identity()..scale(isHovered ? 1.2 : 1.0),
-          // Ensure scaling happens from the center of the icon
-          alignment: Alignment.center,
-          child: SvgPicture.asset(
-            widget.svgPath,
-            width: 24,
-            height: 24,
-            // Uses colorFilter to apply the white/orange transition directly to the SVG shapes
-            colorFilter: ColorFilter.mode(
-              isHovered ? const Color(0xFFF26A1B) : Colors.white,
-              BlendMode.srcIn,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isHovered
+                  ? AppColors.orange.withOpacity(0.12)
+                  : AppColors.transparent,
+              border: Border.all(
+                color: isHovered
+                    ? AppColors.orange
+                    : AppColors.white.withOpacity(0.3),
+                width: 1.5,
+              ),
+            ),
+            child: FaIcon(
+              widget.icon,
+              size: 20,
+              color: isHovered ? AppColors.orange : AppColors.white,
             ),
           ),
         ),
