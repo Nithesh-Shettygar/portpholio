@@ -291,7 +291,7 @@ class _ContactSectionState extends State<ContactSection>
     const icons = [
       _HoverIconLink(
         icon: FontAwesomeIcons.github,
-        url: "https://github.com/YOUR_PROFILE_HERE",
+        url: "https://github.com/Nithesh-Shettygar",
       ),
       _HoverIconLink(
         icon: FontAwesomeIcons.linkedinIn,
@@ -299,7 +299,7 @@ class _ContactSectionState extends State<ContactSection>
       ),
       _HoverIconLink(
         icon: FontAwesomeIcons.instagram,
-        url: "https://www.instagram.com/YOUR_PROFILE_HERE",
+        url: "https://www.instagram.com/art_maker_nithesh/",
       ),
     ];
 

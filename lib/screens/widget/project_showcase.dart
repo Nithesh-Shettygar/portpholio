@@ -25,12 +25,12 @@ import 'premium_project_card.dart' show ProjectData;
 const Color _orange = AppColors.orange;
 const Color _ink = Color(0xFF050505);
 
-const List<String> _labels = ['UI/UX', 'DEVELOPED', 'IOT'];
+const List<String> _labels = ['UI/UX', 'SOFTWARE', 'HARDWARE'];
 const List<String> _ghost = ['DESIGN', 'BUILD', 'CONNECT'];
 const List<String> _kinds = [
   'UI / UX case study',
   'Software project',
-  'Hardware · IoT',
+  'Hardware · Robotics',
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -94,7 +94,10 @@ class ProjectShowcasePage extends StatefulWidget {
 
 class _ProjectShowcasePageState extends State<ProjectShowcasePage> {
   late int _cat = widget.category.clamp(0, 2);
-  late int _idx = widget.index.clamp(0, ProjectData.projectCount - 1);
+  late int _idx = widget.index.clamp(
+    0,
+    ProjectData.countFor(widget.category.clamp(0, 2)) - 1,
+  );
   PageController? _pc;
   double _vf = 0.6;
 
@@ -103,7 +106,7 @@ class _ProjectShowcasePageState extends State<ProjectShowcasePage> {
   final FocusNode _focus = FocusNode();
   int _lastWheel = 0;
 
-  int get _n => ProjectData.projectCount;
+  int get _n => ProjectData.countFor(_cat);
 
   PageController _controller(double vf) {
     if (_pc == null || _vf != vf) {
@@ -1444,9 +1447,8 @@ class _PhotoState extends State<_Photo> with SingleTickerProviderStateMixin {
     }
     final bool isGallery = widget.path != null;
     Widget errorFallback() {
-      // DEVELOPED with no real photos -> empty slot, not random gallery.
-      if (widget.category == 1 &&
-          !ProjectData.hasRealPhotos(widget.category, widget.index)) {
+      // No real photos -> empty slot, not random gallery art.
+      if (!ProjectData.hasRealPhotos(widget.category, widget.index)) {
         return _EmptySlot(category: widget.category, index: widget.index);
       }
       return _Gen(category: widget.category, index: widget.index);
@@ -1583,7 +1585,11 @@ class _EmptySlot extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Add screenshots to assets/project/',
+                    category == 2
+                        ? 'Add photos to assets/project/hardware/'
+                        : category == 0
+                            ? 'Add images to assets/project/uiux/'
+                            : 'Add screenshots to assets/project/',
                     style: TextStyle(
                       fontFamily: 'League Spartan',
                       fontSize: 11,

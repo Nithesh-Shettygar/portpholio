@@ -26,7 +26,7 @@ class ProjectSection extends StatefulWidget {
 
 class _ProjectSectionState extends State<ProjectSection>
     with TickerProviderStateMixin {
-  int selectedCategoryIndex = 0; // 0: UI/UX, 1: Developed, 2: IoT
+  int selectedCategoryIndex = 0; // 0: UI/UX (8), 1: Software (7), 2: Hardware (11)
   late AnimationController _slideTransitionController;
   late Animation<double> _slideAnimation;
 
@@ -166,7 +166,8 @@ class ProjectSectionDelegate extends SliverPersistentHeaderDelegate {
   });
 
   // ─── Ring settings ─────────────────────────────────────────────────────────
-  static const int _cardCount = 8; // 8 projects = 8 cards, edge to edge
+  // Card count comes from ProjectData.countFor(category): 8 UI/UX,
+  // 7 software, 11 hardware — the ring adapts its radius/scale to the count.
   // Fewer slices = far less work per frame (was 12, then 6/4). Each slice
   // repaints a full card face, so 5/3 cuts slice paints ~20% — still smooth
   // because the ring spins slowly.
@@ -184,17 +185,17 @@ class ProjectSectionDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    const int cardCount = _cardCount;
-    const int projectCount = 8;
+    final int activeCount = ProjectData.countFor(selectedCategoryIndex);
+    final int previousCount = ProjectData.countFor(previousCategoryIndex);
 
     // Built once per delegate build and re-used by every slice of a card.
     // NOTE: no per-card RepaintBoundary here — each face is painted once per
     // slice anyway, so extra boundaries only added layer overhead. The whole
     // ring has a single RepaintBoundary in _buildCardsContainer.
     final List<Widget> activeCards = List.generate(
-      cardCount,
+      activeCount,
       (index) => _RingCardFace(
-        index: index % projectCount,
+        index: index,
         ringId: index,
         categoryIndex: selectedCategoryIndex,
         hoveredCard: hoveredCard,
@@ -202,9 +203,9 @@ class ProjectSectionDelegate extends SliverPersistentHeaderDelegate {
     );
 
     final List<Widget> previousCards = List.generate(
-      cardCount,
+      previousCount,
       (index) => _RingCardFace(
-        index: index % projectCount,
+        index: index,
         ringId: index,
         categoryIndex: previousCategoryIndex,
         hoveredCard: hoveredCard,
@@ -333,7 +334,7 @@ class ProjectSectionDelegate extends SliverPersistentHeaderDelegate {
                           spinAngle: spinAngle,
                           isMobile: isMobile,
                           cachedCards: cards,
-                          cardCount: cardCount,
+                          cardCount: cards.length,
                         );
                         if (xShift == 0 && layerOpacity >= 0.999) return ring;
                         return Transform.translate(
@@ -750,7 +751,8 @@ class ProjectSectionDelegate extends SliverPersistentHeaderDelegate {
   /// builder, so it repaints on scroll — not on every spin tick.
   Widget _buildRingGlow({required double s, required bool isMobile}) {
     final double cardW = isMobile ? 168 : 300;
-    final double fullRadius = cardW * _cardCount / (2 * math.pi);
+    final double fullRadius =
+        cardW * ProjectData.countFor(selectedCategoryIndex) / (2 * math.pi);
     final double cardScale = isMobile
         ? (screenWidth * 0.78 / (2 * fullRadius)).clamp(0.4, 0.9)
         : (math.min(screenWidth * 0.42, screenHeight * 0.85) / (2 * fullRadius))
@@ -867,11 +869,11 @@ class _RingCardFace extends StatelessWidget {
 
   Color _bg() {
     switch (categoryIndex) {
-      case 1:
+      case 1: // SOFTWARE
         return _orange;
-      case 2:
+      case 2: // HARDWARE
         return AppColors.white;
-      default:
+      default: // UI/UX
         return AppColors.black;
     }
   }
@@ -916,13 +918,8 @@ class _RingCardFace extends StatelessWidget {
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (categoryIndex == 1) {
-            openProjectDetail(context, category: categoryIndex, index: index);
-          } else {
-            openVideoShot(context, category: categoryIndex, index: index);
-          }
-        },
+        onTap: () =>
+            openProjectDetail(context, category: categoryIndex, index: index),
         child: ValueListenableBuilder<int>(
           valueListenable: hoveredCard,
           builder: (context, hovered, _) {

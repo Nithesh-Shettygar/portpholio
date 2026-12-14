@@ -73,6 +73,8 @@ flutter:
     - assets/project/crowd_management/
     - assets/project/college_portal/
     - assets/project/medi_kiosk/
+    - assets/project/hardware/
+    - assets/project/uiux/
     - assets/video/
   #   - images/a_dot_ham.jpeg
 

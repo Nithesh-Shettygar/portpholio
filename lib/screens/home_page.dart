@@ -25,6 +25,12 @@ class LandingPage extends StatefulWidget {
 
 class _LandingPageState extends State<LandingPage>
     with TickerProviderStateMixin {
+  /// Floating glasses only on 14-inch-and-above class screens.
+  /// Viewport width is the proxy available in Flutter: 1440 logical px
+  /// covers 14" laptops at normal scaling, while phones and tablets
+  /// (max ~1366px landscape) never get the glasses.
+  static const double _kGlassesMinWidth = 1440;
+
   late ScrollController _scrollController;
   int _currentNavIndex = 0;
   bool _isLoading = true;
@@ -61,7 +67,13 @@ class _LandingPageState extends State<LandingPage>
   }
 
   Future<void> _precacheAssets() async {
-    final futures = _criticalAssets.map((path) async {
+    // Glasses never render below 14"-class widths — don't block the
+    // loader on decoding them there.
+    final bool showGlasses =
+        MediaQuery.of(context).size.width >= _kGlassesMinWidth;
+    final futures = _criticalAssets
+        .where((path) => showGlasses || path != 'assets/images/glass.png')
+        .map((path) async {
       try {
         await precacheImage(AssetImage(path), context);
       } catch (_) {
@@ -191,7 +203,7 @@ class _LandingPageState extends State<LandingPage>
   Widget _buildMain() {
     double screenHeight = MediaQuery.of(context).size.height;
     double screenWidth = MediaQuery.of(context).size.width;
-    final bool isMobile = screenWidth <= 800;
+    final bool showGlasses = screenWidth >= _kGlassesMinWidth;
     final double gallerySectionHeight = screenHeight * 1.1;
 
     return Scaffold(
@@ -258,9 +270,9 @@ class _LandingPageState extends State<LandingPage>
             ],
           ),
 
-          // 2. FLOATING GLASSES ANIMATION
+          // 2. FLOATING GLASSES ANIMATION (14" screens and above only)
           //    Hidden until the curtains start opening, then fades in with the hero.
-          if (!isMobile)
+          if (showGlasses)
             ValueListenableBuilder<bool>(
               valueListenable: LoadingScreen.revealing,
               builder: (context, loaderDone, child) => AnimatedOpacity(

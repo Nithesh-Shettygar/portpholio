@@ -16,157 +16,125 @@ const Color _kOrange = AppColors.orange;
 // ─────────────────────────────────────────────────────────────────────────────
 
 class ProjectData {
+  // Category 0 = UI/UX (8 slots), 1 = SOFTWARE (7), 2 = HARDWARE (11).
   static const List<String> categoryLabels = [
     'UI / UX DESIGN',
-    'DEVELOPED',
-    'IOT',
+    'SOFTWARE',
+    'HARDWARE',
   ];
 
   static const List<List<String>> names = [
     [
-      "Project\nNexus",
-      "Nuro\nScoler",
-      "Yenixa\n2025",
-      "Yenixa\n2026",
-      "NOVA\nGLASS",
-      "ZENITH\nXR",
-      "PULSE\nAR",
-      "NEXUS\nPRO",
+      "UI/UX Project\n01",
+      "UI/UX Project\n02",
+      "UI/UX Project\n03",
+      "UI/UX Project\n04",
+      "UI/UX Project\n05",
+      "UI/UX Project\n06",
+      "UI/UX Project\n07",
+      "UI/UX Project\n08",
     ],
     [
-      "Crowd Management\nApplication",
-      "Agriculture Management\nApplication",
-      "Placement\nPro",
-      "Barcode Shopping\nApplication",
-      "College Management\nPortal",
-      "VaidyaMithra\nMedical Kiosk",
-      "Mail Handling\nSoftware",
+      "Pilgrim Management\nMobile Application",
+      "Agri Vision\nAgriculture App",
+      "Shop Hear\nBarcode Shopping",
+      "Manage It\nCollege Portal",
+      "Vaidyamithra\nMedi-Kiosk",
+      "AI Mail\nManagement",
       "Face Attendance\nSystem",
     ],
     [
-      "Smart Home\nHub",
-      "Weather\nStation",
-      "Soil Moisture\nMonitor",
-      "Air Quality\nSensor",
-      "Smart Door\nLock",
-      "Energy\nMeter",
-      "Water Level\nController",
-      "Pet Feeder\nBot",
+      "Human-Following\nTrolley",
+      "Accident\nNotification System",
+      "Home Cleaning\nRobot",
+      "RC\nCar",
+      "Surveillance\nRobot Car",
+      "Metal-Finding\nRobot Car",
+      "Agriculture Robot\nwith Node-RED",
+      "Smart Irrigation\nSystem",
+      "Smart Weather\nStation",
+      "Drone\n(UAV)",
+      "Fire-Fighting\nRobot",
     ],
   ];
 
   static const List<List<String>> descriptions = [
     [
-      "A next-generation flight tracking and aerodynamics visualization dashboard.",
-      "A dark-mode exclusive fin-tech dashboard prioritizing user privacy.",
-      "E-commerce platform for high-end optical gear with 3D rendering.",
-      "Solar energy management system interface tracking output.",
-      "Smart-glass OS interface prototype focusing on minimal eye-strain.",
-      "Extended Reality spatial computing environment for architects.",
-      "Augmented reality fitness application tracking biometrics.",
-      "Professional networking hub for creatives with secure messaging.",
+      "UI/UX design project — images and case study coming soon.",
+      "UI/UX design project — images and case study coming soon.",
+      "UI/UX design project — images and case study coming soon.",
+      "UI/UX design project — images and case study coming soon.",
+      "UI/UX design project — images and case study coming soon.",
+      "UI/UX design project — images and case study coming soon.",
+      "UI/UX design project — images and case study coming soon.",
+      "UI/UX design project — images and case study coming soon.",
     ],
     [
-      "An application for managing crowds and coordinating related operations.",
-      "An application for managing agriculture activities and information.",
-      "A placement management project for handling placement activities.",
-      "A shopping application that uses barcodes to identify products.",
-      "A portal for college information and management.",
-      "Medical kiosk software for recording patient case information.",
-      "Software for handling and organizing email.",
-      "A system for recording attendance using face recognition.",
+      "A centralized mobile platform designed to streamline crowd flow, darshan slot booking, temple schedules, accommodation, and real-time navigation/alerts for pilgrims.",
+      "A smart agricultural management platform that monitors farm conditions, tracks crop health, analyzes soil/weather parameters, and delivers actionable farming recommendations.",
+      "A self-checkout retail and shopping mall mobile app that lets shoppers scan product barcodes directly with their phones, manage a live digital cart, view offers, and pay without waiting in billing queues.",
+      "An academic ERP web portal for managing student profiles, faculty workloads, attendance, timetables, internal marks, and institutional announcements.",
+      "A hospital patient intake and clinical kiosk software that captures patient symptoms, vitals, and medical history before doctor consultations to speed up diagnosis and triage.",
+      "An intelligent email productivity tool that filters and highlights important emails, generates concise quick summaries, and drafts context-aware reply text for one-click responses.",
+      "An automated facial recognition attendance system equipped with anti-spoofing to detect photos or electronic screens (mobile phones/tablets) and eye-blink detection to verify real human liveness.",
     ],
     [
-      "Central hub controlling lights, fans and appliances over Wi-Fi with schedules and voice control.",
-      "Solar-powered station reporting temperature, humidity and rainfall to a live dashboard.",
-      "Field sensor network tracking soil moisture and auto-triggering drip irrigation.",
-      "Indoor air monitor tracking PM2.5, CO2 and VOCs with instant phone alerts.",
-      "Keyless entry with fingerprint, RFID and remote unlock from your phone.",
-      "Real-time power usage tracking per appliance with monthly insights.",
-      "Automatic overhead-tank control with dry-run protection and level alerts.",
-      "Scheduled pet feeding with portion control and a live camera feed.",
+      "An autonomous smart trolley that locks onto a user and tracks their movement while maintaining a safe following distance and avoiding obstacles.",
+      "An automated vehicle safety unit that detects collisions or sudden impacts/tilts and immediately transmits the live GPS location via SMS/alerts to emergency contacts.",
+      "An autonomous floor-cleaning robot capable of navigating room layouts, avoiding walls/furniture, and sweeping or mopping surfaces.",
+      "A wireless remote-controlled vehicle engineered for responsive steering, speed control, and maneuverability.",
+      "A remotely operated mobile rover equipped with live video streaming for monitoring restricted, hazardous, or remote areas.",
+      "A mobile detection rover designed to scan terrain and alert operators upon detecting buried or hidden metallic objects.",
+      "An agricultural field robot integrated with a Node-RED IoT dashboard for real-time telemetry, soil/crop monitoring, and remote task control.",
+      "An automated water-management system that monitors soil moisture and weather conditions to control water pumps/valves automatically, preventing over- or under-watering.",
+      "An environmental monitoring unit that continuously logs local temperature, humidity, atmospheric pressure, rainfall, and air quality data.",
+      "A multi-rotor unmanned aerial vehicle built for stabilized flight, aerial telemetry, and payload/camera mounting.",
+      "An autonomous or semi-autonomous safety robot that detects flame/heat sources, navigates toward the fire, and activates an onboard extinguisher mechanism.",
     ],
   ];
 
   static const List<List<List<String>>> techStacks = [
     [
-      ["Flutter"],
-      ["Flutter"],
-      ["Flutter"],
-      ["Flutter"],
-      ["Flutter"],
-      ["Flutter"],
-      ["Flutter"],
-      ["Flutter"],
+      ["Figma", "UI/UX Design"],
+      ["Figma", "UI/UX Design"],
+      ["Figma", "UI/UX Design"],
+      ["Figma", "UI/UX Design"],
+      ["Figma", "UI/UX Design"],
+      ["Figma", "UI/UX Design"],
+      ["Figma", "UI/UX Design"],
+      ["Figma", "UI/UX Design"],
     ],
     [
-      ["Flutter", "Python"],
-      ["HTML", "CSS", "JavaScript", "Python", "MongoDB"],
-      ["Flutter", "Python", "MySQL"],
-      ["Flutter", "Python", "MySQL"],
-      ["HTML", "CSS", "JavaScript", "Python", "MySQL"],
-      ["HTML", "CSS", "JavaScript", "Python", "MySQL"],
-      ["React", "Python", "ML"],
-      ["HTML", "CSS", "JavaScript", "Python", "MySQL"],
+      ["Flutter", "Node.js", "Python", "Firebase", "Google Maps SDK"],
+      ["Flutter", "Python", "OpenCV", "YOLOv8", "MySQL"],
+      ["Flutter", "ML Kit Barcode", "REST APIs", "Razorpay", "MySQL"],
+      ["React", "JavaScript", "PHP", "MySQL"],
+      ["React", "TypeScript", "Python", "LLM", "OCR", "MySQL"],
+      ["Python", "Gmail API", "LLM / NLP", "React"],
+      ["Python", "OpenCV", "MediaPipe", "Flask", "MySQL"],
     ],
     [
-      ["Flutter", "ESP32", "MQTT"],
-      ["Arduino", "Flutter", "Firebase"],
-      ["ESP8266", "Flutter", "MQTT"],
-      ["ESP32", "Flutter", "Firebase"],
-      ["Arduino", "Flutter", "Bluetooth"],
-      ["ESP32", "Python", "MQTT"],
-      ["Arduino", "Flutter", "GSM"],
-      ["ESP32-CAM", "Flutter", "Firebase"],
+      ["ESP32", "Raspberry Pi", "YOLOv8", "L298N"],
+      ["ESP32", "MPU6050", "NEO-6M GPS", "SIM800L GSM"],
+      ["Arduino Uno", "ESP32", "Ultrasonic", "L298N"],
+      ["Arduino", "ESP32", "nRF24L01", "Servo Motor"],
+      ["ESP32-CAM", "Wi-Fi Streaming", "Pan-Tilt Servo"],
+      ["Arduino", "ESP32", "Metal Detector", "L298N"],
+      ["ESP32", "Node-RED", "MQTT", "Soil Sensors"],
+      ["ESP8266", "ESP32", "Soil Moisture", "Relay", "Blynk"],
+      ["ESP32", "BME280", "Air Quality", "MQTT"],
+      ["Pixhawk", "BLDC Motors", "ESCs", "GPS Module"],
+      ["Arduino Uno", "Flame Sensors", "Ultrasonic", "L298N"],
     ],
   ];
 
   static const String githubUrl = 'https://github.com/Nithesh-Shettygar';
-  static const List<String> uiUxVideos = [
-    'assets/video/0.mp4',
-    'assets/video/1.mp4',
-    'assets/video/nuro_scoler_watch.mp4',
-  ];
 
-  static const List<String> iotVideos = [
-    'assets/video/0.mp4',
-    'assets/video/1.mp4',
-    'assets/video/nuro_scoler_watch.mp4',
-  ];
+  /// UI/UX projects (category 0) — 8 slots, no images yet. Drop images
+  /// into assets/project/uiux/ and add a list here per project.
+  static const List<String> uiuxPhotos = [];
 
-  static String uiUxVideo(int projectIndex) =>
-      uiUxVideos[projectIndex % uiUxVideos.length];
-
-  /// Video for any video-led category (0 = UI/UX, 2 = IoT).
-  static String videoFor(int category, int projectIndex) {
-    final list = category == 2 ? iotVideos : uiUxVideos;
-    return list[projectIndex % list.length];
-  }
-
-  /// One gallery photo per project. Replace these with real project
-  /// screenshots / hardware photos for a much stronger showcase.
-  static const List<String> showcaseFiles = [
-    '001.jpg',
-    '003.jpg',
-    '004.jpg',
-    '005.jpg',
-    '006.jpg',
-    '007.jpg',
-    '008.jpg',
-    '009.jpg',
-    '010.jpg',
-    '011.jpg',
-    '012.jpg',
-    '021.jpg',
-    '022.jpg',
-  ];
-
-  static String showcasePhoto(int projectIndex) =>
-      'assets/gallery/${showcaseFiles[projectIndex % showcaseFiles.length]}';
-  static const int galleryPhotoCount = 20;
-
-  /// Real screenshots for Crowd Management Application
-  /// (DEVELOPED category, index 0).
+  /// Real screenshots for Pilgrim Management (SOFTWARE, index 0).
   static const List<String> crowdPhotos = [
     'assets/project/crowd_management/crowd_01.jpg',
     'assets/project/crowd_management/crowd_02.jpg',
@@ -176,8 +144,7 @@ class ProjectData {
     'assets/project/crowd_management/crowd_06.jpg',
   ];
 
-  /// Real screenshots for Agriculture Management Application
-  /// (DEVELOPED category, index 1).
+  /// Real screenshots for Agri Vision (SOFTWARE, index 1).
   static const List<String> agriculturePhotos = [
     'assets/project/agriculture/agri_01.png',
     'assets/project/agriculture/agri_02.png',
@@ -193,8 +160,7 @@ class ProjectData {
     'assets/project/agriculture/agri_12.png',
   ];
 
-  /// Real screenshots for Barcode Shopping Application
-  /// (DEVELOPED category, index 3).
+  /// Real screenshots for Shop Hear (SOFTWARE, index 2).
   static const List<String> barcodePhotos = [
     'assets/project/barcode/barcode_01.png',
     'assets/project/barcode/barcode_02.png',
@@ -206,31 +172,39 @@ class ProjectData {
     'assets/project/barcode/barcode_08.png',
   ];
 
-  /// Real screenshots for VaidyaMithra Medical Kiosk
-  /// (DEVELOPED category, index 5). Add more files to
-  /// assets/project/medi_kiosk/ and extend this list.
+  /// Real screenshots for Vaidyamithra (SOFTWARE, index 4). Add more
+  /// files to assets/project/medi_kiosk/ and extend this list.
   static const List<String> mediKioskPhotos = [
     'assets/project/medi_kiosk/medi_01.png',
     'assets/project/medi_kiosk/medi_02.png',
     'assets/project/medi_kiosk/medi_03.png',
   ];
 
-  /// College Management Portal (DEVELOPED index 4) — folder is empty.
+  /// Manage It — College Portal (SOFTWARE index 3) — folder is empty.
   /// Drop screenshots into assets/project/college_portal/ as
   /// college_01.png, college_02.png … then list them here.
   static const List<String> collegePhotos = [];
 
+  /// HARDWARE projects — no photos yet. Drop images into
+  /// assets/project/hardware/ and add a list here per project.
+  static const List<String> hardwarePhotos = [];
+
+  // SOFTWARE covers, in display order (null = empty slot).
   static const List<String?> developmentImages = [
     'assets/project/crowd_management/crowd_01.jpg',
     'assets/project/agriculture/agri_01.png',
-    null,
     'assets/project/barcode/barcode_01.png',
     null,
     'assets/project/medi_kiosk/medi_01.png',
     null, null,
   ];
 
-  static int get projectCount => 8;
+  /// Number of projects in a category (0 = UI/UX 8, 1 = SOFTWARE 7,
+  /// 2 = HARDWARE 11).
+  static int countFor(int cat) =>
+      names[cat.clamp(0, names.length - 1)].length;
+
+  static int get projectCount => countFor(0);
 
   static String title(int cat, int i) =>
       names[cat % names.length][i % names[cat % names.length].length]
@@ -244,30 +218,32 @@ class ProjectData {
       techStacks[cat % techStacks.length][i %
           techStacks[cat % techStacks.length].length];
 
-  static List<String> uiUxPhotos(int projectIndex) => List.generate(4, (index) {
-    final photoNumber = (projectIndex * 4 + index) % galleryPhotoCount + 1;
-    return 'assets/gallery/${photoNumber.toString().padLeft(3, '0')}.jpg';
-  });
-
   /// Gallery for any project — real screenshots where available.
-  /// DEVELOPED projects WITHOUT real screenshots return an empty list
-  /// so the UI can show a styled empty slot (gradient + pattern)
-  /// instead of unrelated gallery images. Just drop images in the
-  /// matching assets/project/ folder and add them to the list above.
+  /// Projects WITHOUT screenshots return an empty list so the UI can
+  /// show a styled empty slot (gradient + pattern) instead of
+  /// unrelated gallery images. Drop images in the matching
+  /// assets/project/ folder and add them to the lists above.
   static List<String> photosFor(int category, int projectIndex) {
     if (category == 1) {
+      // SOFTWARE: 0 Pilgrim, 1 Agri Vision, 2 Shop Hear,
+      // 3 Manage It (college), 4 Vaidyamithra, 5 AI Mail, 6 Face Attendance.
       if (projectIndex == 0) return crowdPhotos;
       if (projectIndex == 1) return agriculturePhotos;
-      if (projectIndex == 3) return barcodePhotos;
-      if (projectIndex == 4) return collegePhotos;
-      if (projectIndex == 5) return mediKioskPhotos;
+      if (projectIndex == 2) return barcodePhotos;
+      if (projectIndex == 3) return collegePhotos;
+      if (projectIndex == 4) return mediKioskPhotos;
       return const [];
     }
-    return uiUxPhotos(projectIndex);
+    if (category == 2) {
+      // HARDWARE — empty slots until photos are added.
+      return hardwarePhotos;
+    }
+    // UI/UX — 8 empty slots until design images are added.
+    return uiuxPhotos;
   }
 
-  /// True when a project has viewable images. DEVELOPED slots with
-  /// no screenshots return false — UI shows empty placeholder.
+  /// True when a project has viewable images. Slots with no
+  /// screenshots return false — UI shows empty placeholder.
   static bool hasRealPhotos(int category, int projectIndex) =>
       photosFor(category, projectIndex).isNotEmpty;
 
@@ -275,9 +251,7 @@ class ProjectData {
   /// null when the slot is intentionally empty (add images later).
   static String? coverPhoto(int category, int projectIndex) {
     final photos = photosFor(category, projectIndex);
-    if (photos.isNotEmpty) return photos.first;
-    if (category == 1) return null;
-    return showcasePhoto(projectIndex);
+    return photos.isNotEmpty ? photos.first : null;
   }
 
   static String? developmentImage(int projectIndex) =>
@@ -292,11 +266,11 @@ class _CatStyle {
 
   static _CatStyle of(int cat) {
     switch (cat) {
-      case 1:
+      case 1: // SOFTWARE
         return const _CatStyle(_kOrange, AppColors.white, AppColors.black);
-      case 2:
+      case 2: // HARDWARE
         return const _CatStyle(AppColors.white, _kOrange, AppColors.black);
-      default:
+      default: // UI/UX
         return const _CatStyle(AppColors.black, AppColors.white, _kOrange);
     }
   }
@@ -308,7 +282,7 @@ class _CatStyle {
 
 class PremiumProjectCard extends StatefulWidget {
   final int index;
-  final int categoryIndex; // 0: UI/UX, 1: Development, 2: IoT
+  final int categoryIndex; // 0: UI/UX, 1: Software, 2: Hardware
   final bool? forceHovered;
 
   const PremiumProjectCard({
@@ -591,18 +565,6 @@ class _ChamferClipper extends CustomClipper<Path> {
 
 void openProjectsGallery(BuildContext context, {int initialCategory = 0}) {
   openShowcase(context, category: initialCategory, index: 0);
-}
-
-void openVideoShot(
-  BuildContext context, {
-  required int category,
-  required int index,
-}) {
-  openShowcase(context, category: category, index: index);
-}
-
-void openUiUxShot(BuildContext context, {required int index}) {
-  openShowcase(context, category: 0, index: index);
 }
 
 void openProjectDetail(
