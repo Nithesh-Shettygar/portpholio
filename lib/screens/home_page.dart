@@ -259,10 +259,10 @@ class _LandingPageState extends State<LandingPage>
           ),
 
           // 2. FLOATING GLASSES ANIMATION
-          //    Hidden until the loader has finished, then fades in with the hero.
+          //    Hidden until the curtains start opening, then fades in with the hero.
           if (!isMobile)
             ValueListenableBuilder<bool>(
-              valueListenable: LoadingScreen.finished,
+              valueListenable: LoadingScreen.revealing,
               builder: (context, loaderDone, child) => AnimatedOpacity(
                 opacity: loaderDone ? 1.0 : 0.0,
                 duration: const Duration(milliseconds: 1400),

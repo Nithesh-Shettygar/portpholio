@@ -164,8 +164,70 @@ class ProjectData {
   static String showcasePhoto(int projectIndex) =>
       'assets/gallery/${showcaseFiles[projectIndex % showcaseFiles.length]}';
   static const int galleryPhotoCount = 20;
+
+  /// Real screenshots for Crowd Management Application
+  /// (DEVELOPED category, index 0).
+  static const List<String> crowdPhotos = [
+    'assets/project/crowd_management/crowd_01.jpg',
+    'assets/project/crowd_management/crowd_02.jpg',
+    'assets/project/crowd_management/crowd_03.jpg',
+    'assets/project/crowd_management/crowd_04.jpg',
+    'assets/project/crowd_management/crowd_05.jpg',
+    'assets/project/crowd_management/crowd_06.jpg',
+  ];
+
+  /// Real screenshots for Agriculture Management Application
+  /// (DEVELOPED category, index 1).
+  static const List<String> agriculturePhotos = [
+    'assets/project/agriculture/agri_01.png',
+    'assets/project/agriculture/agri_02.png',
+    'assets/project/agriculture/agri_03.png',
+    'assets/project/agriculture/agri_04.png',
+    'assets/project/agriculture/agri_05.png',
+    'assets/project/agriculture/agri_06.png',
+    'assets/project/agriculture/agri_07.png',
+    'assets/project/agriculture/agri_08.png',
+    'assets/project/agriculture/agri_09.png',
+    'assets/project/agriculture/agri_10.png',
+    'assets/project/agriculture/agri_11.png',
+    'assets/project/agriculture/agri_12.png',
+  ];
+
+  /// Real screenshots for Barcode Shopping Application
+  /// (DEVELOPED category, index 3).
+  static const List<String> barcodePhotos = [
+    'assets/project/barcode/barcode_01.png',
+    'assets/project/barcode/barcode_02.png',
+    'assets/project/barcode/barcode_03.png',
+    'assets/project/barcode/barcode_04.png',
+    'assets/project/barcode/barcode_05.png',
+    'assets/project/barcode/barcode_06.png',
+    'assets/project/barcode/barcode_07.png',
+    'assets/project/barcode/barcode_08.png',
+  ];
+
+  /// Real screenshots for VaidyaMithra Medical Kiosk
+  /// (DEVELOPED category, index 5). Add more files to
+  /// assets/project/medi_kiosk/ and extend this list.
+  static const List<String> mediKioskPhotos = [
+    'assets/project/medi_kiosk/medi_01.png',
+    'assets/project/medi_kiosk/medi_02.png',
+    'assets/project/medi_kiosk/medi_03.png',
+  ];
+
+  /// College Management Portal (DEVELOPED index 4) — folder is empty.
+  /// Drop screenshots into assets/project/college_portal/ as
+  /// college_01.png, college_02.png … then list them here.
+  static const List<String> collegePhotos = [];
+
   static const List<String?> developmentImages = [
-    null, null, null, null, null, null, null, null,
+    'assets/project/crowd_management/crowd_01.jpg',
+    'assets/project/agriculture/agri_01.png',
+    null,
+    'assets/project/barcode/barcode_01.png',
+    null,
+    'assets/project/medi_kiosk/medi_01.png',
+    null, null,
   ];
 
   static int get projectCount => 8;
@@ -186,6 +248,37 @@ class ProjectData {
     final photoNumber = (projectIndex * 4 + index) % galleryPhotoCount + 1;
     return 'assets/gallery/${photoNumber.toString().padLeft(3, '0')}.jpg';
   });
+
+  /// Gallery for any project — real screenshots where available.
+  /// DEVELOPED projects WITHOUT real screenshots return an empty list
+  /// so the UI can show a styled empty slot (gradient + pattern)
+  /// instead of unrelated gallery images. Just drop images in the
+  /// matching assets/project/ folder and add them to the list above.
+  static List<String> photosFor(int category, int projectIndex) {
+    if (category == 1) {
+      if (projectIndex == 0) return crowdPhotos;
+      if (projectIndex == 1) return agriculturePhotos;
+      if (projectIndex == 3) return barcodePhotos;
+      if (projectIndex == 4) return collegePhotos;
+      if (projectIndex == 5) return mediKioskPhotos;
+      return const [];
+    }
+    return uiUxPhotos(projectIndex);
+  }
+
+  /// True when a project has viewable images. DEVELOPED slots with
+  /// no screenshots return false — UI shows empty placeholder.
+  static bool hasRealPhotos(int category, int projectIndex) =>
+      photosFor(category, projectIndex).isNotEmpty;
+
+  /// Cover image for any project — real screenshot where available,
+  /// null when the slot is intentionally empty (add images later).
+  static String? coverPhoto(int category, int projectIndex) {
+    final photos = photosFor(category, projectIndex);
+    if (photos.isNotEmpty) return photos.first;
+    if (category == 1) return null;
+    return showcasePhoto(projectIndex);
+  }
 
   static String? developmentImage(int projectIndex) =>
       developmentImages[projectIndex % developmentImages.length];

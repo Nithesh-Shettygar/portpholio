@@ -72,28 +72,29 @@ class _HeroSectionState extends State<HeroSection>
       CurvedAnimation(parent: _floatController, curve: Curves.easeInOutSine),
     );
 
-    // Plays once, AFTER the loader has completely finished.
+    // Plays once, as soon as the loader's curtains START opening, so the hero
+    // blooms in while the black is still clearing (no blank white gap).
     _revealController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1700),
+      duration: const Duration(milliseconds: 1500),
     );
-    if (LoadingScreen.finished.value) {
+    if (LoadingScreen.revealing.value) {
       _revealController.forward();
     } else {
-      LoadingScreen.finished.addListener(_onLoaderFinished);
+      LoadingScreen.revealing.addListener(_onLoaderFinished);
     }
   }
 
   void _onLoaderFinished() {
-    if (LoadingScreen.finished.value && mounted) {
-      LoadingScreen.finished.removeListener(_onLoaderFinished);
+    if (LoadingScreen.revealing.value && mounted) {
+      LoadingScreen.revealing.removeListener(_onLoaderFinished);
       _revealController.forward();
     }
   }
 
   @override
   void dispose() {
-    LoadingScreen.finished.removeListener(_onLoaderFinished);
+    LoadingScreen.revealing.removeListener(_onLoaderFinished);
     _floatController.dispose();
     _revealController.dispose();
     super.dispose();
@@ -117,9 +118,9 @@ class _HeroSectionState extends State<HeroSection>
           final r = _revealController.value;
           final bgT = const Interval(0.0, 0.6, curve: Curves.easeOut)
               .transform(r);
-          final nameT = const Interval(0.05, 0.8, curve: Curves.easeOutCubic)
+          final nameT = const Interval(0.0, 0.75, curve: Curves.easeOutCubic)
               .transform(r);
-          final imageT = const Interval(0.2, 1.0, curve: Curves.easeOutCubic)
+          final imageT = const Interval(0.15, 1.0, curve: Curves.easeOutCubic)
               .transform(r);
           final servicesT =
               const Interval(0.55, 1.0, curve: Curves.linear).transform(r);

@@ -68,6 +68,11 @@ flutter:
     - assets/images/Nithesh.pdf
     - assets/icons/
     - assets/icons/skills/
+    - assets/project/agriculture/
+    - assets/project/barcode/
+    - assets/project/crowd_management/
+    - assets/project/college_portal/
+    - assets/project/medi_kiosk/
     - assets/video/
   #   - images/a_dot_ham.jpeg
 
@@ -86,6 +91,10 @@ flutter:
       - family: selznick
         fonts:
         - asset: assets/fonts/selznick-nf.remixnf.ttf
+
+      - family: PhotographSignature
+        fonts:
+        - asset: assets/fonts/Photograph Signature.ttf
       - family: Yellowtail
         fonts:
         - asset: assets/fonts/Yellowtail-Regular.ttf

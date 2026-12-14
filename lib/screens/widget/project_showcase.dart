@@ -720,6 +720,7 @@ class _Poster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget media = _Photo(category: category, index: index, drift: current);
+    final bool hasPhotos = ProjectData.hasRealPhotos(category, index);
 
     return Container(
       decoration: BoxDecoration(
@@ -777,8 +778,12 @@ class _Poster extends StatelessWidget {
                 left: 18,
                 bottom: 16,
                 child: _Chip(
-                  icon: Icons.photo_library_outlined,
-                  text: 'Tap to open gallery',
+                  icon: hasPhotos
+                      ? Icons.photo_library_outlined
+                      : Icons.image_outlined,
+                  text: hasPhotos
+                      ? 'Tap to open gallery'
+                      : 'Images coming soon',
                 ),
               ),
             IgnorePointer(
@@ -1243,7 +1248,8 @@ class _CinemaPage extends StatefulWidget {
 
 class _CinemaPageState extends State<_CinemaPage> {
   final PageController _pc = PageController();
-  late final List<String> _photos = ProjectData.uiUxPhotos(widget.index);
+  late final List<String> _photos =
+      ProjectData.photosFor(widget.category, widget.index);
   int _i = 0;
 
   @override
@@ -1253,6 +1259,7 @@ class _CinemaPageState extends State<_CinemaPage> {
   }
 
   void _go(int d) {
+    if (_photos.isEmpty) return;
     final t = (_i + d).clamp(0, _photos.length - 1);
     _pc.animateToPage(
       t,
@@ -1260,6 +1267,8 @@ class _CinemaPageState extends State<_CinemaPage> {
       curve: Curves.easeOutQuart,
     );
   }
+
+  bool get _isEmpty => _photos.isEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -1283,17 +1292,20 @@ class _CinemaPageState extends State<_CinemaPage> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            PageView.builder(
-              controller: _pc,
-              itemCount: _photos.length,
-              onPageChanged: (i) => setState(() => _i = i),
-              itemBuilder: (_, i) => _Photo(
-                category: widget.category,
-                index: widget.index,
-                path: _photos[i],
-                drift: i == _i,
+            if (_isEmpty)
+              _EmptySlot(category: widget.category, index: widget.index)
+            else
+              PageView.builder(
+                controller: _pc,
+                itemCount: _photos.length,
+                onPageChanged: (i) => setState(() => _i = i),
+                itemBuilder: (_, i) => _Photo(
+                  category: widget.category,
+                  index: widget.index,
+                  path: _photos[i],
+                  drift: i == _i,
+                ),
               ),
-            ),
             IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -1340,20 +1352,26 @@ class _CinemaPageState extends State<_CinemaPage> {
                     const Spacer(),
                     Row(
                       children: [
-                        _Round(icon: Icons.chevron_left, onTap: () => _go(-1)),
-                        const SizedBox(width: 10),
-                        _Round(icon: Icons.chevron_right, onTap: () => _go(1)),
-                        const Spacer(),
-                        for (int k = 0; k < _photos.length; k++)
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 300),
-                            margin: const EdgeInsets.only(left: 6),
-                            width: k == _i ? 30 : 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: k == _i ? _orange : AppColors.white24,
+                        if (!_isEmpty) ...[
+                          _Round(icon: Icons.chevron_left, onTap: () => _go(-1)),
+                          const SizedBox(width: 10),
+                          _Round(icon: Icons.chevron_right, onTap: () => _go(1)),
+                          const Spacer(),
+                          for (int k = 0; k < _photos.length; k++)
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 300),
+                              margin: const EdgeInsets.only(left: 6),
+                              width: k == _i ? 30 : 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                color: k == _i ? _orange : AppColors.white24,
+                              ),
                             ),
+                        ] else
+                          const _Chip(
+                            icon: Icons.image_outlined,
+                            text: 'Images coming soon',
                           ),
                       ],
                     ),
@@ -1417,24 +1435,168 @@ class _PhotoState extends State<_Photo> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, child) {
-        final t = Curves.easeInOut.transform(_c.value);
-        return Transform.scale(
-          scale: 1.06 + .09 * t,
-          child: Transform.translate(offset: Offset(-16 * t, 7 * t), child: child),
-        );
-      },
-      child: Image.asset(
-        widget.path ?? ProjectData.showcasePhoto(widget.index),
-        fit: BoxFit.cover,
-        cacheWidth: 1600,
-        errorBuilder: (_, __, ___) =>
-            _Gen(category: widget.category, index: widget.index),
+    final String? resolved =
+        widget.path ?? ProjectData.coverPhoto(widget.category, widget.index);
+    // Empty slot — no screenshot provided yet. Show gradient + pattern
+    // so you can drop images in later without touching UI code.
+    if (resolved == null) {
+      return _EmptySlot(category: widget.category, index: widget.index);
+    }
+    final bool isGallery = widget.path != null;
+    Widget errorFallback() {
+      // DEVELOPED with no real photos -> empty slot, not random gallery.
+      if (widget.category == 1 &&
+          !ProjectData.hasRealPhotos(widget.category, widget.index)) {
+        return _EmptySlot(category: widget.category, index: widget.index);
+      }
+      return _Gen(category: widget.category, index: widget.index);
+    }
+    // ── Gallery (full-screen): fit by height/width so tall phone
+    // screenshots are fully visible. Pinch to zoom, drag to pan.
+    if (isGallery) {
+      return Container(
+        color: AppColors.black,
+        alignment: Alignment.center,
+        // Keep clear of title bar + bottom controls.
+        padding: const EdgeInsets.fromLTRB(12, 86, 12, 92),
+        child: InteractiveViewer(
+          minScale: 1.0,
+          maxScale: 4.0,
+          clipBehavior: Clip.none,
+          panEnabled: true,
+          scaleEnabled: true,
+          child: Center(
+            child: Image.asset(
+              resolved,
+              fit: BoxFit.contain,
+              alignment: Alignment.center,
+              errorBuilder: (_, __, ___) => errorFallback(),
+            ),
+          ),
+        ),
+      );
+    }
+    // ── Poster (card): dimmed cover fills the frame, sharp contain
+    // on top so vertical mobile shots are never cropped.
+    return Container(
+      color: AppColors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            resolved,
+            fit: BoxFit.cover,
+            cacheWidth: 800,
+            errorBuilder: (_, __, ___) => errorFallback(),
+          ),
+          Container(color: AppColors.black.withOpacity(0.55)),
+          AnimatedBuilder(
+            animation: _c,
+            builder: (_, child) {
+              final t = Curves.easeInOut.transform(_c.value);
+              // Gentle drift only — no zoom so nothing gets cropped.
+              return Transform.translate(
+                offset: Offset(-8 * t, 4 * t),
+                child: child,
+              );
+            },
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Image.asset(
+                  resolved,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.center,
+                  cacheWidth: 800,
+                  errorBuilder: (_, __, ___) => errorFallback(),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _EmptySlot extends StatelessWidget {
+  final int category;
+  final int index;
+  const _EmptySlot({required this.category, required this.index});
+  @override
+  Widget build(BuildContext context) => SizedBox.expand(
+        child: CustomPaint(
+          painter: _GenPainter(category, index),
+          child: Center(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 32),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+              decoration: BoxDecoration(
+                color: AppColors.black.withOpacity(.55),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: _orange.withOpacity(.65),
+                  width: 1.4,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: _orange.withOpacity(.16),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: _orange, width: 1.4),
+                    ),
+                    child: const Icon(
+                      Icons.add_photo_alternate_outlined,
+                      color: _orange,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    ProjectData.title(category, index),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'League Spartan',
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      letterSpacing: 1.2,
+                      color: AppColors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'IMAGE COMING SOON',
+                    style: TextStyle(
+                      fontFamily: 'League Spartan',
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                      letterSpacing: 3,
+                      color: _orange,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Add screenshots to assets/project/',
+                    style: TextStyle(
+                      fontFamily: 'League Spartan',
+                      fontSize: 11,
+                      letterSpacing: .6,
+                      color: AppColors.white.withOpacity(.6),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _Gen extends StatelessWidget {

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -285,38 +284,78 @@ class _DotEyesState extends State<_DotEyes> with TickerProviderStateMixin {
     duration: const Duration(seconds: 5),
   )..repeat();
 
-  // one-time intro: dots pop in, then pull together into the picture
+  // one-time intro: dots pop in, then pull together into the picture.
+  // Driven by scroll direction: scrolling down reveals, scrolling up hides.
   late final AnimationController _intro = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 3600),
+    duration: const Duration(milliseconds: 800),
   );
 
-  Timer? _watch;
+  ScrollPosition? _pos;
+  double _lastPixels = 0;
+  bool _posHooked = false;
+
+  bool _onScreen() {
+    final ro = context.findRenderObject();
+    if (ro is! RenderBox || !ro.attached || !ro.hasSize) return false;
+    final pos = ro.localToGlobal(Offset.zero);
+    final screen = MediaQuery.sizeOf(context);
+    return pos.dy < screen.height * 0.8 &&
+        pos.dy + ro.size.height > screen.height * 0.2 &&
+        pos.dx < screen.width &&
+        pos.dx + ro.size.width > 0;
+  }
 
   @override
   void initState() {
     super.initState();
-    // Start the intro when the eyes scroll into view.
-    _watch = Timer.periodic(const Duration(milliseconds: 120), (_) {
+    // If the eyes are already in view on first paint, reveal once.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final ro = context.findRenderObject();
-      if (ro is! RenderBox || !ro.attached || !ro.hasSize) return;
-      final pos = ro.localToGlobal(Offset.zero);
-      final screen = MediaQuery.sizeOf(context);
-      final onScreen = pos.dy < screen.height * 0.8 &&
-          pos.dy + ro.size.height > screen.height * 0.2 &&
-          pos.dx < screen.width &&
-          pos.dx + ro.size.width > 0;
-      if (onScreen) {
-        _watch?.cancel();
-        _intro.forward();
-      }
+      if (_onScreen() && _intro.isDismissed) _intro.forward();
     });
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final newPos = Scrollable.maybeOf(context)?.position;
+    if (newPos != _pos) {
+      _pos?.removeListener(_onScroll);
+      _pos = newPos;
+      _posHooked = false;
+      if (_pos != null) {
+        _lastPixels = _pos!.pixels;
+        _pos!.addListener(_onScroll);
+        _posHooked = true;
+      }
+    }
+  }
+
+  void _onScroll() {
+    if (!mounted || _pos == null) return;
+    final cur = _pos!.pixels;
+    final delta = cur - _lastPixels;
+    if (delta.abs() < 2) return;
+    _lastPixels = cur;
+    if (delta > 0) {
+      // Scrolling down -> appear (only when in view so it feels connected).
+      if (_onScreen()) {
+        if (!_intro.isCompleted && _intro.status != AnimationStatus.forward) {
+          _intro.forward();
+        }
+      }
+    } else {
+      // Scrolling up -> vanish.
+      if (!_intro.isDismissed && _intro.status != AnimationStatus.reverse) {
+        _intro.reverse();
+      }
+    }
+  }
+
+  @override
   void dispose() {
-    _watch?.cancel();
+    if (_posHooked) _pos?.removeListener(_onScroll);
     _c.dispose();
     _intro.dispose();
     super.dispose();

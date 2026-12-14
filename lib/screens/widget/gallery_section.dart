@@ -549,32 +549,41 @@ class _GalleryItemState extends State<GalleryItem> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            width: 28,
-                            height: 3,
+                            width: 24,
+                            height: 2.5,
                             decoration: BoxDecoration(
                               color: kOrangeAccent,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            widget.image['title']!,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 23,
-                              fontWeight: FontWeight.normal,
-                              color: AppColors.white,
-                              height: 1.15,
-                              fontFamily: 'Yellowtail',
-                              shadows: [
-                                Shadow(
-                                  color: AppColors.black87,
-                                  blurRadius: 8,
-                                  offset: Offset(0, 2),
+                          const SizedBox(height: 6),
+                          // Title scales with the card width, so it always
+                          // stays small and tidy inside the card.
+                          LayoutBuilder(
+                            builder: (context, c) {
+                              final double fs =
+                                  (c.maxWidth * 0.095).clamp(11.0, 16.0)
+                                      .toDouble();
+                              return Text(
+                                widget.image['title']!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: fs,
+                                  fontWeight: FontWeight.normal,
+                                  color: AppColors.white,
+                                  height: 1.2,
+                                  fontFamily: 'Yellowtail',
+                                  shadows: const [
+                                    Shadow(
+                                      color: AppColors.black87,
+                                      blurRadius: 6,
+                                      offset: Offset(0, 1),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
                         ],
                       ),

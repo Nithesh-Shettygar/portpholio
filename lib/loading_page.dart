@@ -4,15 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:nithesh/utils/color.dart';
 
 /// Flow:
-///  1. Black screen – the orange thread writes "NITHESH" once.
-///  2. The name holds for a beat. Then the thread is PULLED from the right
-///     side: the needle end is tugged to the right and the whole thread
-///     follows its own path – the letters unstitch one after another
-///     (N first … last H last) – until the full thread has been pulled
-///     out of the screen on the right.
-///  3. The pulled thread leaves a glowing crack on the middle line.
-///  4. The screen breaks along the crack: top half flies UP, bottom half
-///     flies DOWN, and the home page is underneath.
+///  1. Black screen – the name "Nithesh" WRITES ITSELF in the real
+///     "Photograph Signature" letters (a pen follows each letter's centre-line).
+///  2. The finished name holds for a beat.
+///  3. SPREAD: the name breaks into its 7 letters (N · i · t · h · e · s · h)
+///     which glide apart and settle evenly across the screen, each one in its
+///     own section. Thin seams appear between the sections.
+///  4. CUT: the screen is cut along those seams into 7 vertical strips.
+///     Strip 1 slides UP, strip 2 DOWN, strip 3 UP, strip 4 DOWN ... each one
+///     carrying its letter away and uncovering the hero page underneath.
+///     The hero starts blooming as soon as the first strips move.
+///
+///  NO FONT FILE NEEDED – the exact letter outlines of Photograph Signature
+///  are embedded in this file.
 ///
 ///  - [ready]      completes when your assets are decoded
 ///  - [onReveal]   build the real page underneath (called while the name holds)
@@ -29,8 +33,10 @@ class LoadingScreen extends StatefulWidget {
     required this.onComplete,
   });
 
-  /// Becomes true once the loader has completely finished (both halves gone).
-  /// The hero section waits for this before playing its reveal animation.
+  /// Becomes true when the strips start moving (hero starts revealing).
+  static final ValueNotifier<bool> revealing = ValueNotifier<bool>(false);
+
+  /// Becomes true once the loader has completely finished (all strips gone).
   static final ValueNotifier<bool> finished = ValueNotifier<bool>(false);
 
   @override
@@ -39,32 +45,37 @@ class LoadingScreen extends StatefulWidget {
 
 class _LoadingScreenState extends State<LoadingScreen>
     with TickerProviderStateMixin {
-  late final AnimationController _write; // thread writes the name
-  late final AnimationController _pull; // thread is pulled out to the right
-  late final AnimationController _split; // screen breaks, halves fly away
+  late final AnimationController _write; // name is written by hand
+  late final AnimationController _spread; // letters glide apart, evenly spaced
+  late final AnimationController _split; // strips slide up / down alternately
   late final AnimationController _pulse; // soft glow breathing
 
   bool _writeDone = false;
   bool _isReady = false;
   bool _started = false; // guard: sequence only ever runs once
-  bool _splitting = false;
+  bool _breaking = false;
 
   @override
   void initState() {
     super.initState();
 
+    LoadingScreen.revealing.value = false;
+    LoadingScreen.finished.value = false;
+
+    // How long the name takes to be written (bigger = slower)
     _write = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3200),
+      duration: const Duration(milliseconds: 3400),
     );
-    // How long the whole thread takes to be pulled out (make bigger = slower)
-    _pull = AnimationController(
+    // How long the letters take to spread apart (bigger = slower)
+    _spread = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
+      duration: const Duration(milliseconds: 1100),
     );
+    // How long the strips take to slide away (bigger = slower)
     _split = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000),
+      duration: const Duration(milliseconds: 1500),
     );
     _pulse = AnimationController(
       vsync: this,
@@ -92,24 +103,33 @@ class _LoadingScreenState extends State<LoadingScreen>
     // Build the real page underneath now, while the finished name sits
     // still, so the heavy first build never stutters a moving animation.
     widget.onReveal();
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
-
-    await _pull.forward(); // thread pulled out to the right
+    await Future.delayed(const Duration(milliseconds: 450));
     if (!mounted) return;
 
     _pulse.stop();
-    setState(() => _splitting = true);
+    setState(() => _breaking = true);
 
-    await _split.forward(); // top half up, bottom half down
-    LoadingScreen.finished.value = true; // hero reveal starts now
+    await _spread.forward(); // letters glide apart, evenly across the screen
+    if (!mounted) return;
+    await Future.delayed(const Duration(milliseconds: 150)); // seams visible
+    if (!mounted) return;
+
+    // Hero starts blooming as soon as the first strips are moving.
+    _split.addListener(() {
+      if (!LoadingScreen.revealing.value && _split.value > 0.18) {
+        LoadingScreen.revealing.value = true;
+      }
+    });
+
+    await _split.forward(); // strips slide up / down alternately
+    LoadingScreen.finished.value = true;
     if (mounted) widget.onComplete();
   }
 
   @override
   void dispose() {
     _write.dispose();
-    _pull.dispose();
+    _spread.dispose();
     _split.dispose();
     _pulse.dispose();
     super.dispose();
@@ -117,23 +137,26 @@ class _LoadingScreenState extends State<LoadingScreen>
 
   @override
   Widget build(BuildContext context) {
-    // ── break phase ──
-    if (_splitting) {
+    // ── spread + cut phase ──
+    if (_breaking) {
       return AnimatedBuilder(
-        animation: _split,
+        animation: Listenable.merge([_spread, _split]),
         builder: (context, _) => IgnorePointer(
           ignoring: _split.value > 0.1,
           child: CustomPaint(
             size: Size.infinite,
-            painter: _SplitPainter(t: _split.value),
+            painter: _BreakPainter(
+              spread: _spread.value,
+              split: _split.value,
+            ),
           ),
         ),
       );
     }
 
-    // ── thread phase ──
+    // ── writing phase ──
     return AnimatedBuilder(
-      animation: Listenable.merge([_write, _pull, _pulse]),
+      animation: Listenable.merge([_write, _pulse]),
       builder: (context, _) {
         return ColoredBox(
           color: AppColors.black,
@@ -141,7 +164,6 @@ class _LoadingScreenState extends State<LoadingScreen>
             size: Size.infinite,
             painter: _ThreadPainter(
               write: _write.value,
-              pull: _pull.value,
               pulse: _pulse.value,
             ),
           ),
@@ -152,279 +174,535 @@ class _LoadingScreenState extends State<LoadingScreen>
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-//  SPLIT PAINTER  (black screen breaks on the middle line)
+//  BREAK PAINTER  (letters spread apart, then the screen is cut into strips)
 // ═════════════════════════════════════════════════════════════════════════════
 
-class _SplitPainter extends CustomPainter {
-  final double t;
+class _BreakPainter extends CustomPainter {
+  final double spread; // 0 → 1  letters glide to their evenly spaced slots
+  final double split; // 0 → 1  strips slide away (up, down, up, down ...)
 
-  _SplitPainter({required this.t});
+  _BreakPainter({required this.spread, required this.split});
 
   static const Color _glow = AppColors.orange;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final half = size.height / 2;
+  /// Delay between one strip starting and the next one (share of `split`).
+  static const double _stagger = 0.07;
 
-    final e = Curves.easeInCubic.transform(t);
-    final shift = (half + 16) * e;
-    final fade = (1.0 - t).clamp(0.0, 1.0);
+  /// Brightness of the seams between the sections.
+  static const double _seamAlpha = 0.55;
 
-    final black = Paint()
-      ..color = AppColors.black
-      ..isAntiAlias = false;
-    final edge = Paint()
-      ..color = _glow.withOpacity(0.95 * fade)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
-
-    // TOP half → moves up
+  void _drawLetter(Canvas canvas, _NameGeo g, int i, double x, double scale) {
+    final l = g.letters[i];
+    final double cy = (g.top + g.bottom) / 2;
     canvas.save();
-    canvas.translate(0, -shift);
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, half + 0.5), black);
-    canvas.drawRect(Rect.fromLTWH(0, half - 2, w, 2), edge);
-    canvas.restore();
-
-    // BOTTOM half → moves down
-    canvas.save();
-    canvas.translate(0, shift);
-    canvas.drawRect(Rect.fromLTWH(0, half, w, half + 1), black);
-    canvas.drawRect(Rect.fromLTWH(0, half, w, 2), edge);
+    canvas.translate(x, cy);
+    canvas.scale(scale, scale);
+    canvas.translate(-l.cx, -cy);
+    canvas.drawPicture(l.pic);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_SplitPainter old) => old.t != t;
-}
+  void paint(Canvas canvas, Size size) {
+    final g = _nameGeometry(size);
+    final double w = size.width, h = size.height;
+    final int n = g.letters.length;
+    final double slotW = w / n;
 
-// ═════════════════════════════════════════════════════════════════════════════
-//  THREAD PAINTER
-//
-//  The thread is ONE path:  [ the name ]──────────────► (off the right edge)
-//                            0        nameLen                       extLen
-//
-//  write : the thread is drawn from 0 → nameLen (the name is written).
-//  pull  : the thread is a rope of fixed length nameLen. Its head is pulled
-//          along the path to the right, so its tail follows the SAME path:
-//          the letters unstitch in order and the whole thread is dragged
-//          out through the right edge. Nothing is ever straightened.
-// ═════════════════════════════════════════════════════════════════════════════
-
-class _Geo {
-  final Size size;
-  final ui.PathMetric metric; // name + straight run-out to the right
-  final double nameLen; // length of just the name
-  final double extLen; // length of name + run-out
-  final Offset last; // where the name ends (needle point)
-  final double sw; // stroke width
-
-  _Geo(this.size, this.metric, this.nameLen, this.extLen, this.last, this.sw);
-}
-
-class _ThreadPainter extends CustomPainter {
-  final double write;
-  final double pull;
-  final double pulse;
-
-  _ThreadPainter({
-    required this.write,
-    required this.pull,
-    required this.pulse,
-  });
-
-  static const Color _thread = AppColors.orange;
-  static const Color _glow = AppColors.orange;
-  static const Color _highlight = AppColors.orange;
-  static const Color _tip = AppColors.white;
-
-  static const double _nameW = 435;
-  static const double _nameH = 100;
-
-  static const List<Offset> _base = [
-    // N
-    Offset(0, 100), Offset(0, 0), Offset(55, 100), Offset(55, 0),
-    // I
-    Offset(105, 0), Offset(90, 0), Offset(90, 100), Offset(75, 100),
-    Offset(105, 100),
-    // T
-    Offset(150, 100), Offset(150, 0), Offset(125, 0), Offset(175, 0),
-    // H
-    Offset(195, 0), Offset(195, 100), Offset(195, 50), Offset(245, 50),
-    Offset(245, 0), Offset(245, 100),
-    // E
-    Offset(305, 100), Offset(265, 100), Offset(265, 50), Offset(295, 50),
-    Offset(265, 50), Offset(265, 0), Offset(305, 0),
-    // S
-    Offset(365, 0), Offset(325, 0), Offset(325, 50), Offset(365, 50),
-    Offset(365, 100), Offset(325, 100),
-    // H (ends in the middle of the last stem)
-    Offset(385, 100), Offset(385, 0), Offset(385, 50), Offset(435, 50),
-    Offset(435, 0), Offset(435, 100), Offset(435, 50),
-  ];
-
-  static final List<Offset> _pts = () {
-    final rnd = math.Random(11);
-    return _base
-        .map(
-          (p) => Offset(
-            p.dx + (rnd.nextDouble() - 0.5) * 1.8,
-            p.dy + (rnd.nextDouble() - 0.5) * 1.8,
-          ),
-        )
-        .toList();
-  }();
-
-  // Geometry is computed once per screen size, not every frame.
-  static _Geo? _geo;
-
-  static Path _rounded(List<Offset> p, double r) {
-    final path = Path()..moveTo(p.first.dx, p.first.dy);
-    for (int i = 1; i < p.length - 1; i++) {
-      final prev = p[i - 1], cur = p[i], next = p[i + 1];
-      final v1 = prev - cur, v2 = next - cur;
-      final d1 = v1.distance, d2 = v2.distance;
-      if (d1 < 0.001 || d2 < 0.001) {
-        path.lineTo(cur.dx, cur.dy);
-        continue;
-      }
-      final u1 = v1 / d1, u2 = v2 / d2;
-      final dot = u1.dx * u2.dx + u1.dy * u2.dy;
-      if (dot > 0.95) {
-        path.lineTo(cur.dx, cur.dy);
-        continue;
-      }
-      final rr = math.min(r, math.min(d1, d2) / 2);
-      final a = cur + u1 * rr;
-      final b = cur + u2 * rr;
-      path.lineTo(a.dx, a.dy);
-      path.quadraticBezierTo(cur.dx, cur.dy, b.dx, b.dy);
+    // letters grow a little as they spread, never wider than their section
+    double widest = 1;
+    for (final l in g.letters) {
+      widest = math.max(widest, l.width);
     }
-    path.lineTo(p.last.dx, p.last.dy);
-    return path;
-  }
+    final double k = (slotW * 0.6 / widest).clamp(1.0, 1.9).toDouble();
 
-  static _Geo _geometry(Size size) {
-    final cached = _geo;
-    if (cached != null && cached.size == size) return cached;
-
-    final w = size.width, h = size.height;
-    final s = math.min(w * 0.78 / _nameW, h * 0.36 / _nameH);
-    final ox = (w - _nameW * s) / 2;
-    final oy = (h - _nameH * s) / 2;
-
-    final screenPts =
-        _pts.map((p) => Offset(ox + p.dx * s, oy + p.dy * s)).toList();
-    final sw = (s * 2.0).clamp(3.0, 7.0);
-    final last = screenPts.last;
-
-    // just the name → its length
-    final nameLen = _rounded(screenPts, 6 * s).computeMetrics().first.length;
-
-    // name + a straight run-out that continues to the right, past the edge
-    final extPath = _rounded(screenPts, 6 * s)..lineTo(w + 60, last.dy);
-    final metric = extPath.computeMetrics().first;
-
-    return _geo = _Geo(size, metric, nameLen, metric.length, last, sw);
-  }
-
-  /// Glow + shadow + body + highlight for any path.
-  void _drawThread(Canvas canvas, Path seg, double sw) {
-    Paint stroke(double width, Color color) => Paint()
+    final black = Paint()..color = AppColors.black;
+    final seam = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = width
-      ..color = color;
+      ..strokeWidth = 1.2
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5);
 
-    canvas.drawPath(
-      seg,
-      stroke(sw * 3.2, _glow.withOpacity(0.22 + 0.12 * pulse))
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, sw * 2.6),
-    );
-    canvas.drawPath(
-      seg.shift(Offset(sw * 0.25, sw * 0.4)),
-      stroke(sw, AppColors.black.withOpacity(0.35))
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, sw * 0.4),
-    );
-    canvas.drawPath(seg, stroke(sw, _thread));
-    canvas.drawPath(
-      seg.shift(Offset(-sw * 0.18, -sw * 0.18)),
-      stroke(sw * 0.32, _highlight.withOpacity(0.7)),
-    );
-  }
+    // ── SPREAD: the whole screen is still one black sheet ──────────────────
+    if (split <= 0) {
+      canvas.drawRect(Offset.zero & size, black);
 
-  void _drawTip(Canvas canvas, Offset pos, double sw) {
-    canvas.drawCircle(
-      pos,
-      sw * 1.8,
-      Paint()
-        ..color = _glow.withOpacity(0.6 + 0.25 * pulse)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, sw * 1.4),
-    );
-    canvas.drawCircle(pos, sw * 0.6, Paint()..color = _tip);
-  }
+      final double e = Curves.easeInOutCubic.transform(spread);
+      for (int i = 0; i < n; i++) {
+        final double slotX = (i + 0.5) * slotW;
+        _drawLetter(
+          canvas,
+          g,
+          i,
+          ui.lerpDouble(g.letters[i].cx, slotX, e)!,
+          ui.lerpDouble(1.0, k, e)!,
+        );
+      }
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final cy = h / 2;
-    final g = _geometry(size);
-    final sw = g.sw;
-    final nameLen = g.nameLen;
-
-    // ── 1) WRITING the name ────────────────────────────────────────────────
-    if (pull <= 0) {
-      final wp = ((write - 0.06) / 0.94).clamp(0.0, 1.0);
-      final end = nameLen * Curves.easeInOut.transform(wp);
-      if (end < 0.5) return;
-
-      _drawThread(canvas, g.metric.extractPath(0, end), sw);
-
-      if (end < nameLen - 1) {
-        final tan = g.metric.getTangentForOffset(end);
-        if (tan != null) _drawTip(canvas, tan.position, sw);
+      // seams fade in between the sections during the last part of the spread
+      final double a =
+          _seamAlpha * ((spread - 0.55) / 0.45).clamp(0.0, 1.0).toDouble();
+      if (a > 0) {
+        seam.color = _glow.withOpacity(a);
+        for (int i = 1; i < n; i++) {
+          canvas.drawLine(Offset(i * slotW, 0), Offset(i * slotW, h), seam);
+        }
       }
       return;
     }
 
-    // ── 2) PULLING the thread out to the right ─────────────────────────────
-    // Total distance the rope must travel so its TAIL leaves the right edge.
-    final dMax = nameLen + (w + 40 - g.last.dx);
-    // starts with a slow tug, then the thread runs out faster and faster
-    final d = Curves.easeIn.transform(pull) * dMax;
+    // ── CUT: 7 strips, odd ones slide up, even ones slide down ─────────────
+    final double span = 1.0 - (n - 1) * _stagger;
+    for (int i = 0; i < n; i++) {
+      final double local =
+          ((split - i * _stagger) / span).clamp(0.0, 1.0).toDouble();
+      if (local >= 1.0) continue; // this strip has left the screen
 
-    final tail = d; // tail of the rope, still following the letters
-    final head = math.min(nameLen + d, g.extLen); // needle end, pulled right
+      final double e = Curves.easeInOutCubic.transform(local);
+      final double dy = (i.isEven ? -1.0 : 1.0) * (h + 16) * e;
 
-    // how far the tail has travelled along the run-out (0 → 1)
-    final f = ((d - nameLen) / (dMax - nameLen)).clamp(0.0, 1.0);
+      canvas.save();
+      canvas.translate(0, dy);
 
-    // the crack the thread leaves behind: grows out from where the name ended
-    if (f > 0) {
-      final left = ui.lerpDouble(g.last.dx, 0, f)!;
-      final right = g.last.dx + (d - nameLen);
-      canvas.drawRect(
-        Rect.fromLTRB(left, cy - 2, right, cy + 2),
-        Paint()
-          ..color = _glow.withOpacity(0.95 * (f * 4).clamp(0.0, 1.0))
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-      );
-    }
+      // the black strip (a hair wider, so no gap shows between neighbours)
+      canvas.drawRect(Rect.fromLTWH(i * slotW - 0.5, 0, slotW + 1, h), black);
 
-    // the thread itself (skip once the tail is out of the screen)
-    final tailOnScreen = d <= nameLen || g.last.dx + (d - nameLen) < w + sw * 4;
-    if (tailOnScreen && head > tail) {
-      _drawThread(canvas, g.metric.extractPath(tail, head), sw);
+      // its letter rides along with it
+      _drawLetter(canvas, g, i, (i + 0.5) * slotW, k);
 
-      // glowing needle end while it is being tugged to the right
-      final headTan = g.metric.getTangentForOffset(head);
-      if (headTan != null && headTan.position.dx < w + sw * 2) {
-        _drawTip(canvas, headTan.position, sw);
+      // the cut edges glow, then fade as the strip leaves
+      final double a = _seamAlpha * (1.0 - local);
+      if (a > 0) {
+        seam.color = _glow.withOpacity(a);
+        canvas.drawLine(Offset(i * slotW, 0), Offset(i * slotW, h), seam);
+        canvas.drawLine(
+            Offset((i + 1) * slotW, 0), Offset((i + 1) * slotW, h), seam);
       }
+      canvas.restore();
     }
   }
 
   @override
+  bool shouldRepaint(_BreakPainter old) =>
+      old.spread != spread || old.split != split;
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  THREAD PAINTER – "Nithesh" writing itself (Photograph Signature)
+//
+//  The name's real outline is revealed along a pen path that was traced from
+//  the letters' own centre-lines. The mask is only as wide as the ink, so each
+//  stroke grows like a pen drawing it: no wipes, no blobs.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// One pen stroke: flat list of x, y, w triples, all in em (1 em = font size).
+/// x is measured from the text start, y from the baseline, w = ink-wide mask.
+class _Pen {
+  final List<double> d;
+  const _Pen(this.d);
+}
+
+const List<_Pen> _penStrokes = [
+  _Pen([-0.265, -0.7675, 0.0441, -0.2551, -0.7693, 0.0496, -0.2471, -0.7749, 0.0549, -0.2402, -0.7822, 0.0589, -0.2332, -0.7893, 0.0613, -0.2261, -0.7964, 0.0623, -0.2188, -0.8033, 0.0626, -0.2112, -0.8099, 0.0626, -0.2035, -0.8162, 0.0624, -0.1956, -0.8225, 0.0623, -0.1878, -0.8287, 0.0623, -0.1798, -0.8348, 0.0623, -0.1717, -0.8407, 0.0623, -0.1634, -0.8462, 0.0623, -0.1549, -0.8515, 0.0622, -0.1463, -0.8567, 0.0621, -0.1376, -0.8617, 0.062, -0.1288, -0.8665, 0.0617, -0.1199, -0.8711, 0.0613, -0.1111, -0.876, 0.0607, -0.1022, -0.8804, 0.06, -0.0929, -0.8843, 0.0595, -0.0837, -0.8882, 0.0591, -0.0744, -0.8919, 0.0587, -0.065, -0.8954, 0.0583, -0.0555, -0.8986, 0.0578, -0.046, -0.9018, 0.0571, -0.0364, -0.9045, 0.0563, -0.0266, -0.9067, 0.0556, -0.0168, -0.9089, 0.0551, -0.007, -0.9108, 0.0546, 0.0029, -0.9125, 0.0542, 0.0128, -0.9137, 0.0537, 0.0228, -0.9145, 0.0531, 0.0328, -0.915, 0.0525, 0.0428, -0.915, 0.0516, 0.0528, -0.915, 0.0505, 0.0628, -0.9143, 0.0494, 0.0728, -0.9137, 0.0482, 0.0828, -0.9127, 0.0469, 0.0927, -0.9112, 0.0455, 0.1025, -0.909, 0.044, 0.1122, -0.9067, 0.0427, 0.122, -0.9046, 0.0416, 0.1315, -0.9013, 0.0408, 0.1409, -0.8979, 0.04, 0.1502, -0.8944, 0.0393, 0.1591, -0.8897, 0.0385, 0.1681, -0.8852, 0.0378, 0.1766, -0.88, 0.0371, 0.1851, -0.8746, 0.0365, 0.1933, -0.8689, 0.036, 0.2013, -0.8629, 0.0355, 0.209, -0.8565, 0.0352, 0.2161, -0.8493, 0.0349, 0.2226, -0.8417, 0.0347, 0.2284, -0.8336, 0.0347, 0.2335, -0.825, 0.0349, 0.2383, -0.8162, 0.0351, 0.242, -0.8069, 0.0354, 0.2454, -0.7974, 0.0357, 0.248, -0.7878, 0.0363, 0.2499, -0.7779, 0.037, 0.2514, -0.768, 0.0378, 0.2525, -0.7581, 0.0388, 0.253, -0.7481, 0.0399, 0.2537, -0.7381, 0.0411, 0.2541, -0.7281, 0.0423, 0.2547, -0.7181, 0.0435, 0.2538, -0.7081, 0.0445, 0.2531, -0.6981, 0.0456, 0.252, -0.6882, 0.0465, 0.251, -0.6782, 0.0472, 0.2498, -0.6683, 0.0478, 0.2485, -0.6583, 0.0482, 0.2469, -0.6484, 0.0485, 0.245, -0.6386, 0.0489, 0.243, -0.6288, 0.0494, 0.241, -0.619, 0.05, 0.2387, -0.6092, 0.0506, 0.2363, -0.5995, 0.0513, 0.2338, -0.5898, 0.0518, 0.2313, -0.5801, 0.0522, 0.2287, -0.5704, 0.0525, 0.2259, -0.5608, 0.0527, 0.223, -0.5512, 0.0529, 0.2201, -0.5416, 0.0531, 0.217, -0.5321, 0.0534, 0.2141, -0.5225, 0.0537, 0.211, -0.513, 0.0541, 0.2076, -0.5035, 0.0545, 0.2039, -0.4942, 0.0548, 0.2003, -0.4848, 0.055, 0.1967, -0.4755, 0.0552, 0.193, -0.4662, 0.0554, 0.1895, -0.4568, 0.0557, 0.1858, -0.4475, 0.0559, 0.1823, -0.4381, 0.056, 0.1787, -0.4287, 0.0561, 0.1749, -0.4195, 0.0561, 0.171, -0.4102, 0.0561, 0.1671, -0.401, 0.056, 0.1633, -0.3918, 0.0559, 0.1593, -0.3826, 0.0556, 0.1554, -0.3733, 0.0555, 0.1518, -0.364, 0.0558, 0.1498, -0.3542, 0.0574, 0.1481, -0.3443, 0.0612, 0.1471, -0.3344, 0.0679, 0.15, -0.3248, 0.0768, 0.1516, -0.315, 0.0863, 0.1472, -0.3061, 0.0943, 0.1421, -0.2975, 0.0994, 0.1368, -0.2889, 0.1014, 0.1315, -0.2805, 0.1011, 0.1263, -0.2719, 0.0996, 0.1209, -0.2634, 0.0975, 0.1157, -0.2549, 0.0951, 0.1104, -0.2464, 0.0927, 0.105, -0.2379, 0.0902, 0.0997, -0.2294, 0.0877, 0.0944, -0.2209, 0.0852, 0.0892, -0.2124, 0.0829, 0.0839, -0.2039, 0.0807, 0.0787, -0.1953, 0.0787, 0.0734, -0.1868, 0.0767, 0.0684, -0.1781, 0.0747, 0.063, -0.1697, 0.0727, 0.0575, -0.1613, 0.0709, 0.0523, -0.1527, 0.0692, 0.0471, -0.1441, 0.0675, 0.042, -0.1355, 0.0656, 0.0365, -0.1271, 0.0634, 0.0312, -0.1186, 0.0609, 0.0262, -0.11, 0.0585]),
+  _Pen([0.155, -0.3175, 0.0758, 0.1641, -0.3216, 0.0728, 0.1734, -0.3254, 0.0705, 0.1825, -0.3294, 0.0695, 0.19, -0.336, 0.0697, 0.1962, -0.3439, 0.0704, 0.2025, -0.3516, 0.0709, 0.2088, -0.3594, 0.0711, 0.2151, -0.3672, 0.0711, 0.2216, -0.3748, 0.071, 0.228, -0.3825, 0.071, 0.2344, -0.3902, 0.0713, 0.2406, -0.3981, 0.0716, 0.2469, -0.4059, 0.072, 0.2532, -0.4137, 0.0723, 0.2596, -0.4214, 0.0725, 0.266, -0.4291, 0.0726, 0.2724, -0.4368, 0.0727, 0.2787, -0.4445, 0.0727, 0.2851, -0.4522, 0.0727, 0.2915, -0.4599, 0.0727, 0.2979, -0.4676, 0.0726, 0.3043, -0.4753, 0.0725, 0.3107, -0.483, 0.0723, 0.3172, -0.4907, 0.0721, 0.3237, -0.4983, 0.0719, 0.3305, -0.5056, 0.0718, 0.3371, -0.5132, 0.0719, 0.3437, -0.5206, 0.0719, 0.3504, -0.5281, 0.0719, 0.357, -0.5356, 0.0718, 0.3637, -0.5431, 0.0718, 0.3704, -0.5505, 0.0718, 0.377, -0.558, 0.0718, 0.3839, -0.5653, 0.0717, 0.3905, -0.5728, 0.0717, 0.3974, -0.58, 0.0715, 0.4041, -0.5875, 0.0714, 0.411, -0.5948, 0.0713, 0.4177, -0.6022, 0.0713, 0.4245, -0.6095, 0.0712, 0.4314, -0.6167, 0.0711, 0.4381, -0.6242, 0.0709, 0.4451, -0.6314, 0.0706, 0.4522, -0.6384, 0.0703, 0.4592, -0.6456, 0.07, 0.4658, -0.6531, 0.0697, 0.4728, -0.6603, 0.0693, 0.4799, -0.6674, 0.069, 0.4867, -0.6747, 0.0685, 0.494, -0.6816, 0.068, 0.5011, -0.6886, 0.0675, 0.5084, -0.6955, 0.067, 0.5158, -0.7022, 0.0665, 0.5233, -0.7089, 0.066, 0.5307, -0.7155, 0.0657, 0.5382, -0.7222, 0.0655, 0.5454, -0.7291, 0.0655, 0.5528, -0.7358, 0.0655, 0.5602, -0.7427, 0.0654, 0.5676, -0.7494, 0.0651, 0.575, -0.7561, 0.0646, 0.5825, -0.7627, 0.0638, 0.59, -0.7694, 0.0631, 0.5978, -0.7757, 0.0625, 0.6056, -0.7819, 0.0622, 0.6136, -0.7879, 0.0621, 0.6215, -0.7941, 0.062, 0.6295, -0.8001, 0.0618, 0.6375, -0.8061, 0.0615, 0.6457, -0.8119, 0.0612, 0.6538, -0.8177, 0.0608, 0.6621, -0.8234, 0.0603, 0.6704, -0.829, 0.0596, 0.6789, -0.8343, 0.059, 0.6875, -0.8393, 0.0584, 0.6962, -0.8443, 0.0578, 0.7049, -0.8492, 0.0573, 0.7136, -0.8542, 0.0569, 0.7225, -0.8587, 0.0563, 0.7317, -0.8627, 0.0557, 0.7409, -0.8666, 0.055, 0.7502, -0.8704, 0.0542, 0.7598, -0.8733, 0.0534, 0.7693, -0.8764, 0.0525, 0.779, -0.879, 0.0515, 0.7889, -0.8801, 0.0504, 0.7989, -0.8811, 0.049, 0.8088, -0.8804, 0.0472, 0.8188, -0.8792, 0.0451, 0.8286, -0.8775, 0.0427, 0.8384, -0.8755, 0.0404, 0.8478, -0.8718, 0.0382, 0.8566, -0.8671, 0.0363, 0.8641, -0.8605, 0.0351, 0.8693, -0.8521, 0.035, 0.8721, -0.8425, 0.0361, 0.874, -0.8326, 0.0384, 0.8751, -0.8227, 0.0414, 0.8758, -0.8127, 0.0448, 0.8754, -0.8027, 0.0481, 0.8746, -0.7927, 0.0511, 0.8728, -0.7829, 0.0538, 0.8713, -0.773, 0.0563, 0.8687, -0.7634, 0.0587, 0.8662, -0.7537, 0.061, 0.8636, -0.744, 0.0631, 0.8602, -0.7346, 0.0651, 0.857, -0.7251, 0.0667, 0.8542, -0.7155, 0.0683, 0.8515, -0.7058, 0.0697, 0.848, -0.6965, 0.0711, 0.8445, -0.6871, 0.0726, 0.8411, -0.6777, 0.0739, 0.8374, -0.6683, 0.0751, 0.8338, -0.659, 0.0761, 0.8299, -0.6498, 0.0768, 0.826, -0.6406, 0.0774, 0.8221, -0.6313, 0.0779, 0.8186, -0.622, 0.0784, 0.815, -0.6126, 0.0788, 0.8111, -0.6034, 0.0791, 0.8073, -0.5942, 0.0795, 0.8032, -0.585, 0.0799, 0.7993, -0.5758, 0.0803, 0.7951, -0.5667, 0.0806, 0.7912, -0.5575, 0.0807, 0.7873, -0.5483, 0.0806, 0.7836, -0.539, 0.0803, 0.7804, -0.5295, 0.0802, 0.7786, -0.5197, 0.0804, 0.7767, -0.5098, 0.0812, 0.773, -0.5007, 0.0821, 0.7652, -0.4944, 0.0827, 0.76, -0.4859, 0.0828, 0.7556, -0.4769, 0.0825, 0.7514, -0.4678, 0.082, 0.7473, -0.4587, 0.0815, 0.7433, -0.4495, 0.081, 0.7393, -0.4404, 0.0804, 0.7353, -0.4312, 0.0797, 0.7312, -0.422, 0.0789, 0.7268, -0.413, 0.078, 0.7227, -0.4039, 0.0774, 0.7191, -0.3946, 0.077, 0.7153, -0.3853, 0.0769, 0.7114, -0.3761, 0.077, 0.7073, -0.367, 0.0769, 0.7034, -0.3578, 0.0767, 0.6996, -0.3485, 0.0763, 0.6959, -0.3392, 0.0757, 0.6921, -0.3299, 0.0749, 0.6885, -0.3206, 0.0739, 0.6849, -0.3112, 0.0728, 0.6814, -0.3018, 0.0716, 0.6782, -0.2924, 0.0705, 0.6751, -0.2828, 0.0693, 0.6718, -0.2734, 0.0682, 0.6683, -0.264, 0.0671, 0.6649, -0.2546, 0.0659, 0.6618, -0.2451, 0.0648, 0.6592, -0.2354, 0.0638, 0.6566, -0.2257, 0.0628, 0.6539, -0.2161, 0.0619, 0.6514, -0.2064, 0.061, 0.6489, -0.1967, 0.0599, 0.6463, -0.187, 0.0588, 0.6442, -0.1773, 0.0576, 0.6424, -0.1674, 0.0564, 0.6409, -0.1575, 0.0553, 0.6393, -0.1476, 0.0541, 0.6382, -0.1377, 0.0529, 0.6375, -0.1277, 0.0515, 0.6375, -0.1177, 0.05, 0.6376, -0.1077, 0.0482, 0.6386, -0.0977, 0.0462, 0.6391, -0.0877, 0.0443, 0.6403, -0.0778, 0.0425, 0.6416, -0.0679, 0.0408, 0.6439, -0.0581, 0.0392, 0.6465, -0.0485, 0.0377, 0.6497, -0.039, 0.0364, 0.6541, -0.03, 0.0354, 0.6592, -0.0214, 0.0347, 0.6654, -0.0136, 0.0344, 0.6724, -0.0064, 0.0343, 0.6795, 0.0007, 0.0343, 0.6872, 0.0071, 0.0342, 0.695, 0.0133, 0.0339, 0.7025, 0.02, 0.0334]),
+  _Pen([0.9012, -0.3638, 0.0563, 0.892, -0.3603, 0.0584, 0.8847, -0.3535, 0.0603, 0.8778, -0.3462, 0.0616, 0.8713, -0.3385, 0.0623, 0.8653, -0.3306, 0.0625, 0.8591, -0.3227, 0.0624, 0.8531, -0.3146, 0.062, 0.8474, -0.3064, 0.0617, 0.8418, -0.298, 0.0613, 0.8363, -0.2897, 0.0608, 0.8311, -0.2811, 0.0603, 0.826, -0.2724, 0.0597, 0.8215, -0.2635, 0.0591, 0.8174, -0.2543, 0.0584, 0.8141, -0.2449, 0.0577, 0.8113, -0.2352, 0.0569, 0.8101, -0.2253, 0.0559, 0.8101, -0.2152, 0.0549, 0.812, -0.2054, 0.0537, 0.816, -0.1963, 0.0522, 0.8234, -0.1896, 0.0502, 0.8331, -0.188, 0.0479, 0.843, -0.1896, 0.0457, 0.8529, -0.1912, 0.0439, 0.8626, -0.1939, 0.0428, 0.8718, -0.1978, 0.0422, 0.8806, -0.2027, 0.0418, 0.889, -0.2081, 0.0414, 0.8974, -0.2137, 0.041, 0.9055, -0.2195, 0.0407, 0.9136, -0.2254, 0.0405, 0.9217, -0.2314, 0.0405, 0.9296, -0.2376, 0.041, 0.938, -0.243, 0.0426, 0.9476, -0.2459, 0.0459, 0.9573, -0.2479, 0.0502, 0.9655, -0.2508, 0.0543, 0.9712, -0.259, 0.0568, 0.9774, -0.2669, 0.0572, 0.9833, -0.2751, 0.0562, 0.9887, -0.2835, 0.0548, 0.9935, -0.2923, 0.0537, 0.9984, -0.301, 0.0531, 1.0033, -0.3098, 0.0529, 1.0078, -0.3187, 0.053, 1.0127, -0.3275, 0.0532, 1.0179, -0.3361, 0.0534, 1.0225, -0.345, 0.0536]),
+  _Pen([1.0488, -0.4138, 0.0303, 1.0423, -0.4218, 0.0272, 1.0361, -0.43, 0.0241, 1.0288, -0.4372, 0.0214, 1.0205, -0.4433, 0.0197, 1.0117, -0.4487, 0.0191, 1.0024, -0.453, 0.0203, 0.993, -0.4573, 0.0236, 0.983, -0.4594, 0.0291, 0.9727, -0.4589, 0.0363, 0.9626, -0.4569, 0.0437, 0.9525, -0.455, 0.05]),
+  _Pen([1.2775, -0.7462, 0.0467, 1.2779, -0.7363, 0.0509, 1.2743, -0.7271, 0.0549, 1.2683, -0.7191, 0.058, 1.2628, -0.7108, 0.0601, 1.2573, -0.7024, 0.0612, 1.2515, -0.6943, 0.0617, 1.2457, -0.6861, 0.0618, 1.2399, -0.6779, 0.0617, 1.2344, -0.6696, 0.0616, 1.2287, -0.6614, 0.0615, 1.2227, -0.6533, 0.0614, 1.2169, -0.6452, 0.0614, 1.2112, -0.6369, 0.0613, 1.2055, -0.6287, 0.0613, 1.2001, -0.6203, 0.0612, 1.1943, -0.6121, 0.0611, 1.1885, -0.6039, 0.0611, 1.1827, -0.5958, 0.0611, 1.1772, -0.5874, 0.0611, 1.1718, -0.579, 0.0611, 1.1663, -0.5707, 0.0611, 1.1607, -0.5623, 0.061, 1.1549, -0.5542, 0.0606, 1.1493, -0.5459, 0.0602, 1.1436, -0.5376, 0.0599, 1.1386, -0.529, 0.0599, 1.1351, -0.5196, 0.0604, 1.1324, -0.51, 0.0613, 1.1298, -0.5003, 0.0622, 1.123, -0.4934, 0.0625, 1.1133, -0.4913, 0.0619, 1.1038, -0.4886, 0.0606, 1.0995, -0.4797, 0.0589, 1.097, -0.47, 0.0573, 1.0942, -0.4605, 0.0561, 1.0893, -0.4517, 0.0555, 1.084, -0.4432, 0.0553, 1.0787, -0.4348, 0.0553, 1.0735, -0.4262, 0.0553, 1.0681, -0.4178, 0.0552, 1.0615, -0.4103, 0.0552, 1.0549, -0.403, 0.0552, 1.0518, -0.3935, 0.0553, 1.047, -0.3847, 0.0554, 1.0419, -0.3761, 0.0556, 1.0368, -0.3675, 0.0557, 1.0317, -0.3589, 0.0557, 1.0262, -0.3505, 0.0555, 1.0212, -0.3418, 0.0551, 1.0161, -0.3332, 0.0544, 1.011, -0.3246, 0.0537, 1.0063, -0.3157, 0.0531, 1.0017, -0.3068, 0.0528, 0.9968, -0.2981, 0.0529, 0.9919, -0.2894, 0.0538, 0.987, -0.2807, 0.0553, 0.9814, -0.2724, 0.057, 0.9754, -0.2643, 0.0581, 0.9693, -0.2565, 0.0578, 0.9644, -0.2478, 0.0561, 0.9628, -0.2379, 0.0539, 0.9617, -0.2279, 0.0523, 0.9609, -0.218, 0.0524, 0.9592, -0.2081, 0.0542, 0.9579, -0.1982, 0.0571, 0.9567, -0.1882, 0.0599, 0.9594, -0.1787, 0.0616, 0.9665, -0.172, 0.0616, 0.9763, -0.1699, 0.0604, 0.9862, -0.1705, 0.0586, 0.9961, -0.172, 0.0571, 1.006, -0.1736, 0.0562, 1.0156, -0.1764, 0.0558, 1.0246, -0.1807, 0.0557, 1.0337, -0.1849, 0.0556, 1.0425, -0.1896, 0.0554, 1.0512, -0.1946, 0.0553, 1.0598, -0.1999, 0.0551, 1.0683, -0.2051, 0.0548, 1.0766, -0.2107, 0.0545, 1.0848, -0.2164, 0.0542, 1.0931, -0.2221, 0.0539, 1.1013, -0.2277, 0.0534, 1.1094, -0.2337, 0.0528, 1.1175, -0.2395, 0.0523, 1.1254, -0.2456, 0.0526, 1.1341, -0.2504, 0.0548, 1.1438, -0.253, 0.0601, 1.1535, -0.2556, 0.0687, 1.1633, -0.2574, 0.0793, 1.1725, -0.2536, 0.0898, 1.181, -0.2582, 0.0982, 1.1886, -0.2647, 0.1038, 1.1962, -0.2712, 0.1067]),
+  _Pen([1.425, -0.6725, 0.0442, 1.426, -0.6625, 0.0493, 1.4243, -0.6526, 0.0543, 1.4192, -0.6439, 0.0582, 1.4139, -0.6353, 0.0606, 1.4087, -0.6267, 0.0617, 1.4034, -0.6181, 0.0621, 1.3981, -0.6095, 0.0622, 1.3927, -0.601, 0.0622, 1.3874, -0.5924, 0.0622, 1.3821, -0.5838, 0.0623, 1.3769, -0.5752, 0.0623, 1.3716, -0.5666, 0.0624, 1.3663, -0.558, 0.0623, 1.361, -0.5494, 0.0621, 1.3557, -0.5408, 0.0616, 1.3504, -0.5322, 0.0611, 1.3463, -0.523, 0.0609, 1.3438, -0.5133, 0.0613, 1.3415, -0.5034, 0.0623, 1.3361, -0.4952, 0.0633, 1.3268, -0.4916, 0.0641, 1.317, -0.4893, 0.0641, 1.3101, -0.4823, 0.0634, 1.3074, -0.4726, 0.0625, 1.3052, -0.4627, 0.0617, 1.3016, -0.4533, 0.0615, 1.2964, -0.4447, 0.0616, 1.2911, -0.4361, 0.0619, 1.2858, -0.4275, 0.0621, 1.2806, -0.4189, 0.0622, 1.2753, -0.4103, 0.0623, 1.27, -0.4017, 0.0623, 1.2647, -0.3931, 0.0622, 1.2594, -0.3845, 0.0622, 1.2541, -0.3759, 0.0621, 1.2487, -0.3674, 0.0621, 1.2435, -0.3588, 0.0621, 1.2382, -0.3502, 0.0621, 1.2329, -0.3416, 0.062, 1.2276, -0.333, 0.0618, 1.2223, -0.3244, 0.0618, 1.2174, -0.3156, 0.0628, 1.2147, -0.3059, 0.0658, 1.212, -0.2961, 0.0718, 1.2086, -0.2866, 0.0801, 1.2036, -0.2779, 0.0891, 1.1962, -0.2711, 0.0961, 1.1885, -0.2646, 0.0991, 1.1809, -0.258, 0.0974, 1.174, -0.2506, 0.0923, 1.17, -0.2414, 0.0857, 1.167, -0.2318, 0.0798, 1.1639, -0.2222, 0.0754, 1.1592, -0.2133, 0.0725, 1.1531, -0.2053, 0.0701, 1.1469, -0.1973, 0.0672, 1.1411, -0.189, 0.0634, 1.1367, -0.1801, 0.0588, 1.1362, -0.17, 0.0541]),
+  _Pen([1.1962, -0.2712, 0.0958, 1.2046, -0.2772, 0.0865, 1.2144, -0.2797, 0.0754, 1.2244, -0.2815, 0.0647, 1.2342, -0.2844, 0.0562, 1.2438, -0.2879, 0.0506, 1.2523, -0.2936, 0.0474, 1.2601, -0.3002, 0.0453, 1.2679, -0.3068, 0.0435, 1.2764, -0.3126, 0.0419, 1.285, -0.318, 0.0409, 1.2945, -0.3216, 0.041, 1.3046, -0.3233, 0.0426, 1.3146, -0.3223, 0.0453, 1.3203, -0.3142, 0.0486, 1.323, -0.3043, 0.0519, 1.3247, -0.2942, 0.0548, 1.3252, -0.284, 0.0569, 1.3262, -0.2739, 0.058, 1.3273, -0.2637, 0.0579, 1.3285, -0.2536, 0.0568, 1.3294, -0.2434, 0.0548, 1.3312, -0.2333, 0.0523, 1.3337, -0.2234, 0.0494, 1.3378, -0.2141, 0.0466, 1.347, -0.2103, 0.0441, 1.3571, -0.2114, 0.0422, 1.3671, -0.2136, 0.0411, 1.3765, -0.2175, 0.0406, 1.3854, -0.2225, 0.0406, 1.3943, -0.2276, 0.0406, 1.4025, -0.2336, 0.0406, 1.4108, -0.2396, 0.0406, 1.4188, -0.246, 0.0414, 1.4271, -0.2518, 0.0433, 1.4368, -0.2552, 0.0466, 1.4465, -0.2584, 0.0508, 1.455, -0.2638, 0.0549]),
+  _Pen([1.495, -0.2975, 0.0623, 1.5049, -0.2971, 0.0597, 1.5149, -0.2984, 0.0579, 1.5249, -0.2993, 0.0571, 1.5346, -0.3016, 0.0574, 1.5441, -0.3049, 0.058, 1.5534, -0.3088, 0.0586, 1.5626, -0.3127, 0.0593, 1.5717, -0.3171, 0.0599, 1.5801, -0.3224, 0.0606, 1.5882, -0.3284, 0.0611, 1.5959, -0.3349, 0.0613, 1.6028, -0.3422, 0.0611, 1.6094, -0.3497, 0.0604, 1.6153, -0.3578, 0.0592, 1.6207, -0.3663, 0.0575, 1.625, -0.3754, 0.0553, 1.6276, -0.385, 0.053, 1.6267, -0.395, 0.0511, 1.6235, -0.4045, 0.0503, 1.6152, -0.4098, 0.0509, 1.6054, -0.4114, 0.0528, 1.5956, -0.4094, 0.0551, 1.5864, -0.4054, 0.0573, 1.5777, -0.4002, 0.0588, 1.5692, -0.395, 0.0598, 1.5609, -0.3894, 0.0604, 1.5528, -0.3834, 0.0609, 1.5449, -0.3772, 0.0612, 1.5371, -0.3709, 0.0615, 1.5295, -0.3643, 0.0617, 1.5222, -0.3575, 0.0617, 1.5147, -0.3508, 0.0615, 1.5076, -0.3436, 0.0613, 1.501, -0.3361, 0.0613, 1.4955, -0.3277, 0.0621, 1.4924, -0.3182, 0.0644, 1.4896, -0.3086, 0.068, 1.4875, -0.2988, 0.0721]),
+  _Pen([1.4538, -0.2488, 0.0473, 1.4555, -0.2389, 0.0448, 1.4571, -0.229, 0.0422, 1.4591, -0.2192, 0.0402, 1.463, -0.21, 0.0389, 1.4688, -0.2018, 0.0386, 1.4767, -0.1957, 0.0394, 1.4857, -0.1914, 0.0412, 1.4954, -0.1888, 0.0439, 1.5051, -0.1866, 0.0471, 1.515, -0.1851, 0.0503, 1.525, -0.1843, 0.0529, 1.535, -0.1852, 0.0547, 1.5448, -0.1871, 0.0557, 1.5545, -0.1896, 0.0562, 1.5642, -0.1923, 0.0564, 1.5736, -0.1958, 0.0564, 1.5831, -0.199, 0.0564, 1.5925, -0.2025, 0.0563, 1.6016, -0.2066, 0.056, 1.6106, -0.2109, 0.0556, 1.6196, -0.2155, 0.055, 1.6284, -0.2202, 0.0542, 1.6372, -0.225, 0.0535, 1.6467, -0.2283, 0.053, 1.6565, -0.2303, 0.053, 1.6662, -0.2325, 0.0534]),
+  _Pen([1.6662, -0.2325, 0.0516, 1.671, -0.2414, 0.0499, 1.6768, -0.2496, 0.0485, 1.6848, -0.2558, 0.0475, 1.693, -0.2618, 0.0471, 1.7005, -0.2685, 0.0471, 1.7068, -0.2764, 0.0471, 1.7136, -0.284, 0.0468, 1.7201, -0.2917, 0.0458, 1.7263, -0.2997, 0.0442, 1.7313, -0.3085, 0.0427, 1.7368, -0.3169, 0.0422, 1.7448, -0.323, 0.0433, 1.7542, -0.3267, 0.0461, 1.7638, -0.33, 0.0497]),
+  _Pen([1.7638, -0.33, 0.0602, 1.769, -0.3388, 0.0614, 1.7746, -0.3475, 0.0623, 1.7807, -0.3557, 0.0628, 1.7869, -0.3639, 0.063, 1.7934, -0.3719, 0.0629, 1.8, -0.3797, 0.0627, 1.8072, -0.387, 0.0624, 1.815, -0.3938, 0.0621]),
+  _Pen([1.7638, -0.325, 0.0447, 1.7649, -0.3151, 0.0437, 1.7639, -0.3052, 0.0433, 1.7622, -0.2954, 0.0434, 1.7598, -0.2857, 0.0439, 1.7586, -0.2757, 0.0445, 1.7587, -0.2657, 0.0451, 1.7588, -0.2557, 0.0458, 1.7598, -0.2458, 0.0469, 1.7603, -0.2358, 0.0487, 1.7612, -0.2259, 0.0511, 1.7602, -0.2159, 0.0537, 1.7581, -0.2061, 0.0562, 1.7548, -0.1967, 0.0583, 1.7496, -0.1882, 0.0597, 1.743, -0.1807, 0.0603, 1.7354, -0.1742, 0.0597, 1.7268, -0.1692, 0.0577, 1.7172, -0.1663, 0.0543, 1.7073, -0.1668, 0.0498, 1.6975, -0.1688, 0.0453, 1.6878, -0.1712, 0.042, 1.6787, -0.1752, 0.0407, 1.6739, -0.1838, 0.0415, 1.6717, -0.1936, 0.044, 1.6713, -0.2035, 0.0469, 1.6715, -0.2135, 0.0496, 1.67, -0.2234, 0.0517, 1.6662, -0.2325, 0.0532]),
+  _Pen([2.1037, -0.6738, 0.0423, 2.1046, -0.6636, 0.048, 2.1035, -0.6537, 0.0536, 2.0986, -0.6448, 0.0578, 2.0932, -0.6362, 0.0604, 2.0879, -0.6275, 0.0616, 2.0826, -0.6189, 0.0621, 2.0773, -0.6103, 0.0622, 2.0719, -0.6017, 0.0622, 2.0666, -0.593, 0.0622, 2.0613, -0.5844, 0.0621, 2.0559, -0.5757, 0.062, 2.0506, -0.5671, 0.062, 2.0453, -0.5584, 0.062, 2.04, -0.5498, 0.062, 2.0347, -0.5412, 0.0621, 2.0293, -0.5325, 0.0621, 2.0241, -0.5239, 0.0621, 2.0187, -0.5153, 0.0621, 2.0134, -0.5066, 0.062, 2.008, -0.498, 0.0619, 2.0027, -0.4894, 0.0619, 1.9974, -0.4807, 0.0619, 1.992, -0.4721, 0.062, 1.9868, -0.4634, 0.062, 1.9814, -0.4548, 0.0621, 1.9761, -0.4461, 0.0621, 1.9708, -0.4375, 0.0622, 1.9655, -0.4289, 0.0622, 1.9601, -0.4202, 0.0623, 1.9548, -0.4116, 0.0622, 1.9495, -0.4029, 0.0622, 1.9442, -0.3943, 0.0622, 1.9389, -0.3856, 0.0622, 1.9335, -0.377, 0.0622, 1.9281, -0.3684, 0.0622, 1.9229, -0.3598, 0.0622, 1.9175, -0.3511, 0.0621, 1.9122, -0.3425, 0.062, 1.9069, -0.3339, 0.0618, 1.9016, -0.3252, 0.0617, 1.8965, -0.3164, 0.0623, 1.8937, -0.3067, 0.0643, 1.8913, -0.2968, 0.0683, 1.889, -0.2869, 0.0738, 1.886, -0.2773, 0.0794, 1.8805, -0.2687, 0.0834, 1.8744, -0.2607, 0.0852, 1.868, -0.2528, 0.085, 1.8617, -0.2448, 0.0836, 1.8557, -0.2366, 0.0817, 1.8496, -0.2285, 0.0795, 1.8436, -0.2203, 0.0772, 1.8374, -0.2123, 0.0745, 1.8311, -0.2044, 0.0712, 1.825, -0.1962, 0.0672, 1.8191, -0.188, 0.0621, 1.8152, -0.1787, 0.0562, 1.8138, -0.1688, 0.0505]),
+  _Pen([1.8862, -0.2762, 0.0797, 1.8956, -0.2795, 0.0711, 1.9054, -0.2818, 0.0624, 1.915, -0.285, 0.055, 1.9244, -0.2888, 0.0499, 1.9328, -0.2946, 0.0467, 1.9404, -0.3013, 0.0444, 1.9483, -0.3076, 0.0426, 1.9566, -0.3135, 0.0411, 1.9653, -0.3188, 0.0405, 1.9749, -0.3219, 0.041, 1.9849, -0.3235, 0.0429, 1.9947, -0.3221, 0.0459, 1.9994, -0.3133, 0.0493, 2.002, -0.3035, 0.0527, 2.0035, -0.2934, 0.0554, 2.0042, -0.2833, 0.0574, 2.0054, -0.2732, 0.0584, 2.0063, -0.2631, 0.0584, 2.0074, -0.253, 0.0574, 2.0086, -0.243, 0.0555, 2.0106, -0.233, 0.0529, 2.013, -0.2231, 0.0499, 2.0168, -0.2138, 0.0469, 2.026, -0.2103, 0.0442, 2.0361, -0.2113, 0.0422, 2.046, -0.2136, 0.041, 2.0554, -0.2174, 0.0405, 2.0643, -0.2223, 0.0403, 2.073, -0.2276, 0.0402, 2.0812, -0.2334, 0.0401, 2.0894, -0.2394, 0.04, 2.0975, -0.2456, 0.0399, 2.1054, -0.252, 0.0398, 2.1134, -0.2582, 0.0399, 2.1212, -0.2648, 0.04, 2.1288, -0.2714, 0.0401, 2.1364, -0.2782, 0.04, 2.144, -0.285, 0.0394, 2.1516, -0.2917, 0.038, 2.159, -0.2986, 0.0361, 2.1638, -0.3075, 0.0339]),
+  _Pen([0.785, -0.4912, 0.0548, 0.7951, -0.4912, 0.0548, 0.8051, -0.4912, 0.0548, 0.8152, -0.4912, 0.0548, 0.8253, -0.4912, 0.0548, 0.8353, -0.4912, 0.0548, 0.8454, -0.4912, 0.0548, 0.8555, -0.4912, 0.0548, 0.8655, -0.4912, 0.0548, 0.8756, -0.4912, 0.0549, 0.8857, -0.4912, 0.055, 0.8958, -0.4912, 0.0552, 0.9058, -0.4912, 0.0553, 0.9158, -0.4904, 0.055, 0.9259, -0.4899, 0.0539, 0.9358, -0.4908, 0.0521, 0.945, -0.4947, 0.0502, 0.9551, -0.4947, 0.0488, 0.9651, -0.4938, 0.0481, 0.9752, -0.4938, 0.0479, 0.9852, -0.4938, 0.0481, 0.9953, -0.4938, 0.0483, 1.0054, -0.4938, 0.0486, 1.0154, -0.4938, 0.049, 1.0255, -0.4937, 0.0496, 1.0355, -0.493, 0.0502, 1.0456, -0.4925, 0.0508, 1.0556, -0.4925, 0.0513, 1.0657, -0.4925, 0.0519, 1.0758, -0.4925, 0.0527, 1.0858, -0.4925, 0.054, 1.0959, -0.4918, 0.0556, 1.1057, -0.4905, 0.0571, 1.1158, -0.4915, 0.0581, 1.1255, -0.4939, 0.0582, 1.1353, -0.492, 0.0576, 1.1453, -0.4913, 0.0567, 1.1553, -0.4912, 0.0558, 1.1654, -0.4912, 0.0552, 1.1755, -0.4912, 0.0549, 1.1855, -0.4912, 0.0548, 1.1956, -0.4912, 0.0548, 1.2057, -0.4912, 0.0548, 1.2157, -0.4912, 0.0548, 1.2258, -0.4912, 0.0548, 1.2359, -0.4912, 0.0548, 1.2459, -0.4912, 0.0548, 1.256, -0.4912, 0.0548, 1.2661, -0.4912, 0.0549, 1.2761, -0.4912, 0.0553, 1.2862, -0.4912, 0.0561, 1.2963, -0.4912, 0.0573, 1.3062, -0.4901, 0.0588, 1.3161, -0.4893, 0.0602, 1.3259, -0.4914, 0.0607, 1.3356, -0.4941, 0.0601, 1.3453, -0.4924, 0.0588, 1.3552, -0.4913, 0.0571, 1.3653, -0.4912, 0.0553, 1.3753, -0.4912, 0.0534, 1.3854, -0.4912, 0.0508, 1.3954, -0.4901, 0.0471, 1.4051, -0.4876, 0.0423, 1.4146, -0.4842, 0.037, 1.4238, -0.48, 0.0324]),
+];
+
+/// Exact outline of "Nithesh" in Photograph Signature, in em.
+/// Commands: 0 = moveTo x y · 1 = lineTo x y · 3 = cubicTo x1 y1 x2 y2 x3 y3 · 4 = close
+const List<double> _outline = [
+  0, -0.243, -0.743, 3, -0.246, -0.739, -0.256, -0.742, -0.264, -0.75, 3, -0.273, -0.758, -0.277,
+  -0.769, -0.274, -0.774, 3, -0.271, -0.777, -0.268, -0.781, -0.265, -0.785, 3, -0.232, -0.826,
+  -0.162, -0.881, -0.079, -0.911, 3, 0.005, -0.941, 0.103, -0.946, 0.191, -0.884, 3, 0.197, -0.88,
+  0.203, -0.875, 0.209, -0.871, 3, 0.327, -0.775, 0.25, -0.535, 0.162, -0.338, 3, 0.359, -0.592,
+  0.698, -0.97, 0.851, -0.886, 3, 0.932, -0.841, 0.88, -0.683, 0.804, -0.513, 3, 0.71, -0.302,
+  0.585, -0.064, 0.697, 0.001, 3, 0.706, 0.006, 0.714, 0.017, 0.715, 0.025, 3, 0.716, 0.033, 0.71,
+  0.035, 0.701, 0.03, 3, 0.54, -0.062, 0.658, -0.327, 0.759, -0.552, 3, 0.827, -0.706, 0.887,
+  -0.839, 0.855, -0.856, 3, 0.658, -0.965, 0.055, -0.113, 0.038, -0.089, 3, 0.035, -0.084, 0.026,
+  -0.086, 0.017, -0.094, 3, 0.008, -0.102, 0.004, -0.113, 0.007, -0.118, 3, 0.008, -0.12, 0.357,
+  -0.723, 0.203, -0.848, 3, 0.198, -0.852, 0.194, -0.855, 0.189, -0.858, 3, 0.114, -0.911, 0.025,
+  -0.905, -0.054, -0.877, 3, -0.134, -0.848, -0.202, -0.794, -0.235, -0.754, 3, -0.238, -0.75,
+  -0.241, -0.747, -0.243, -0.743, 4, 0, 0.89, -0.387, 3, 0.895, -0.391, 0.905, -0.387, 0.913,
+  -0.378, 3, 0.921, -0.369, 0.924, -0.359, 0.919, -0.355, 3, 0.897, -0.336, 0.861, -0.293, 0.839,
+  -0.251, 3, 0.825, -0.223, 0.826, -0.207, 0.836, -0.202, 3, 0.877, -0.196, 0.988, -0.304, 0.988,
+  -0.305, 3, 0.992, -0.309, 0.999, -0.317, 1.007, -0.308, 3, 1.016, -0.299, 1.012, -0.296, 1.008,
+  -0.292, 3, 1.007, -0.292, 0.841, -0.112, 0.798, -0.187, 3, 0.784, -0.212, 0.791, -0.246, 0.808,
+  -0.28, 3, 0.83, -0.323, 0.867, -0.368, 0.89, -0.387, 4, 0, 0.952, -0.416, 3, 0.948, -0.411,
+  0.938, -0.415, 0.93, -0.423, 3, 0.922, -0.432, 0.918, -0.442, 0.922, -0.447, 1, 0.978, -0.511, 3,
+  0.982, -0.516, 0.991, -0.512, 1, -0.504, 3, 1.008, -0.495, 1.011, -0.485, 1.008, -0.48, 1, 0.952,
+  -0.416, 4, 0, 1.271, -0.757, 3, 1.274, -0.761, 1.284, -0.759, 1.292, -0.75, 3, 1.3, -0.742,
+  1.304, -0.731, 1.301, -0.727, 3, 1.301, -0.726, 1.228, -0.625, 1.15, -0.508, 1, 1.405, -0.508, 3,
+  1.412, -0.508, 1.423, -0.5, 1.428, -0.491, 3, 1.434, -0.481, 1.433, -0.473, 1.426, -0.473, 1,
+  1.127, -0.473, 3, 1.106, -0.441, 1.085, -0.408, 1.065, -0.376, 1, 1.065, -0.375, 3, 1.065,
+  -0.371, 1.063, -0.369, 1.061, -0.369, 3, 1, -0.27, 0.967, -0.213, 0.978, -0.193, 3, 0.996,
+  -0.159, 1.199, -0.321, 1.199, -0.322, 3, 1.203, -0.325, 1.209, -0.327, 1.217, -0.318, 3, 1.225,
+  -0.309, 1.219, -0.304, 1.215, -0.301, 3, 1.214, -0.3, 0.987, -0.076, 0.938, -0.166, 3, 0.923,
+  -0.194, 0.969, -0.29, 1.033, -0.396, 3, 1.032, -0.396, 1.039, -0.407, 1.039, -0.407, 3, 1.041,
+  -0.483, 0.785, -0.473, 0.785, -0.473, 3, 0.778, -0.473, 0.767, -0.481, 0.762, -0.491, 3, 0.756,
+  -0.5, 0.757, -0.508, 0.764, -0.508, 1, 1.102, -0.508, 3, 1.186, -0.639, 1.27, -0.756, 1.271,
+  -0.757, 4, 0, 1.05, -0.425, 3, 1.06, -0.441, 1.07, -0.457, 1.08, -0.473, 1, 0.955, -0.478, 3,
+  0.985, -0.466, 1.034, -0.446, 1.05, -0.425, 4, 0, 1.418, -0.681, 3, 1.421, -0.686, 1.431, -0.683,
+  1.439, -0.675, 3, 1.448, -0.667, 1.452, -0.656, 1.449, -0.651, 1, 1.23, -0.296, 3, 1.285, -0.338,
+  1.341, -0.363, 1.347, -0.297, 3, 1.348, -0.288, 1.349, -0.223, 1.349, -0.223, 3, 1.353, -0.218,
+  1.385, -0.226, 1.473, -0.308, 3, 1.477, -0.312, 1.483, -0.321, 1.491, -0.313, 3, 1.499, -0.304,
+  1.499, -0.297, 1.495, -0.293, 3, 1.396, -0.201, 1.348, -0.178, 1.325, -0.202, 3, 1.301, -0.228,
+  1.309, -0.275, 1.306, -0.31, 3, 1.303, -0.335, 1.144, -0.156, 1.143, -0.155, 3, 1.14, -0.151,
+  1.131, -0.154, 1.123, -0.162, 3, 1.114, -0.17, 1.11, -0.181, 1.113, -0.186, 1, 1.418, -0.681, 4,
+  0, 1.512, -0.315, 3, 1.526, -0.319, 1.541, -0.325, 1.557, -0.332, 3, 1.578, -0.343, 1.596,
+  -0.364, 1.607, -0.383, 3, 1.609, -0.387, 1.61, -0.39, 1.612, -0.394, 3, 1.601, -0.389, 1.588,
+  -0.381, 1.573, -0.37, 3, 1.553, -0.355, 1.53, -0.336, 1.512, -0.315, 4, 0, 1.583, -0.299, 3,
+  1.536, -0.275, 1.483, -0.269, 1.48, -0.269, 3, 1.412, -0.123, 1.682, -0.247, 1.713, -0.303, 3,
+  1.716, -0.309, 1.726, -0.316, 1.735, -0.308, 3, 1.743, -0.3, 1.743, -0.296, 1.74, -0.29, 3,
+  1.712, -0.241, 1.556, -0.133, 1.487, -0.172, 3, 1.453, -0.191, 1.432, -0.231, 1.44, -0.27, 3,
+  1.445, -0.295, 1.46, -0.321, 1.48, -0.344, 3, 1.5, -0.366, 1.523, -0.387, 1.545, -0.403, 3,
+  1.574, -0.423, 1.601, -0.435, 1.612, -0.433, 3, 1.621, -0.431, 1.629, -0.426, 1.636, -0.418, 3,
+  1.646, -0.407, 1.65, -0.394, 1.648, -0.382, 3, 1.647, -0.373, 1.643, -0.364, 1.638, -0.354, 3,
+  1.627, -0.333, 1.607, -0.311, 1.583, -0.299, 4, 0, 1.718, -0.275, 3, 1.714, -0.271, 1.702,
+  -0.265, 1.694, -0.273, 3, 1.686, -0.282, 1.707, -0.3, 1.711, -0.304, 1, 1.786, -0.395, 3, 1.799,
+  -0.409, 1.809, -0.417, 1.809, -0.417, 3, 1.813, -0.421, 1.823, -0.417, 1.83, -0.408, 3, 1.838,
+  -0.4, 1.842, -0.389, 1.838, -0.385, 1, 1.814, -0.362, 3, 1.793, -0.338, 1.765, -0.295, 1.776,
+  -0.249, 3, 1.782, -0.22, 1.779, -0.197, 1.771, -0.18, 3, 1.766, -0.171, 1.759, -0.164, 1.752,
+  -0.158, 3, 1.745, -0.153, 1.737, -0.149, 1.729, -0.147, 3, 1.715, -0.144, 1.701, -0.146, 1.69,
+  -0.152, 3, 1.633, -0.181, 1.664, -0.237, 1.664, -0.238, 3, 1.667, -0.243, 1.676, -0.241, 1.685,
+  -0.233, 3, 1.694, -0.225, 1.698, -0.214, 1.696, -0.209, 3, 1.696, -0.208, 1.682, -0.183, 1.684,
+  -0.182, 3, 1.688, -0.18, 1.696, -0.18, 1.704, -0.182, 3, 1.711, -0.183, 1.718, -0.186, 1.724,
+  -0.191, 3, 1.73, -0.195, 1.736, -0.202, 1.739, -0.209, 3, 1.746, -0.223, 1.749, -0.241, 1.744,
+  -0.264, 3, 1.744, -0.277, 1.735, -0.278, 1.759, -0.322, 1, 1.718, -0.275, 4, 0, 2.097, -0.681, 3,
+  2.1, -0.686, 2.11, -0.683, 2.118, -0.675, 3, 2.127, -0.667, 2.131, -0.656, 2.128, -0.651, 1,
+  1.909, -0.296, 3, 1.964, -0.338, 2.02, -0.363, 2.026, -0.297, 3, 2.027, -0.288, 2.028, -0.223,
+  2.028, -0.223, 3, 2.032, -0.218, 2.064, -0.226, 2.152, -0.308, 3, 2.156, -0.312, 2.162, -0.321,
+  2.17, -0.313, 3, 2.178, -0.304, 2.178, -0.297, 2.174, -0.293, 3, 2.075, -0.201, 2.027, -0.178,
+  2.004, -0.202, 3, 1.98, -0.228, 1.988, -0.275, 1.985, -0.31, 3, 1.982, -0.335, 1.823, -0.156,
+  1.822, -0.155, 3, 1.819, -0.151, 1.81, -0.154, 1.802, -0.162, 3, 1.793, -0.17, 1.789, -0.181,
+  1.792, -0.186, 1, 2.097, -0.681, 4,
+];
+
+// Ink bounds of the name, in em (the N swash starts left of the origin).
+const double _inkLeftEm = -0.275;
+const double _inkRightEm = 2.1763;
+const double _inkTopEm = -0.9325;
+const double _inkBottomEm = 0.0325;
+
+/// Which outline contours (in the order they appear in [_outline]) make up
+/// each letter: N · i · t · h · e · s · h.
+///   0 N | 1 i stem, 2 i dot | 3 t (its crossbar is part of the t), 4 t hole |
+///   5 h | 6 e counter, 7 e | 8 s | 9 h
+const List<List<int>> _letterContours = [
+  [0], // N
+  [1, 2], // i
+  [3, 4], // t
+  [5], // h
+  [6, 7], // e
+  [8], // s
+  [9], // h
+];
+
+class _S {
+  final List<Offset> pts;
+  final List<double> w; // mask width at each point (px)
+  final List<double> cum; // distance along the stroke at each point
+  final double len;
+  double gap = 0; // pen-lift distance to the next stroke
+  _S(this.pts, this.w, this.cum, this.len);
+}
+
+/// One letter, pre-drawn as a picture (so animating 7 of them is cheap).
+class _Letter {
+  final ui.Picture pic;
+  final double cx; // horizontal centre of the letter on screen
+  final double width; // ink width of the letter on screen
+  _Letter(this.pic, this.cx, this.width);
+}
+
+class _NameGeo {
+  final Size size;
+  final Path shape; // the real letters
+  final double fontSize;
+  final double left; // ink bounds on screen
+  final double right;
+  final double top;
+  final double bottom;
+  final List<_S> strokes;
+  final double total; // total pen travel (strokes + lifts)
+  final List<_Letter> letters;
+
+  _NameGeo(this.size, this.shape, this.fontSize, this.left, this.right,
+      this.top, this.bottom, this.strokes, this.total, this.letters);
+}
+
+/// The complete name: soft glow + the real letters.
+void _paintShape(Canvas canvas, Path shape, double fontSize, double pulse,
+    double embolden) {
+  canvas.drawPath(
+    shape,
+    Paint()
+      ..color = AppColors.orange.withOpacity(0.16 + 0.06 * pulse)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, fontSize * 0.02),
+  );
+  canvas.drawPath(shape, Paint()..color = AppColors.orange);
+  if (embolden > 0) {
+    canvas.drawPath(
+      shape,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = fontSize * embolden
+        ..color = AppColors.orange,
+    );
+  }
+}
+
+/// How big the name is: share of the screen width / height it may use.
+/// (smaller = more elegant; phones use a larger share)
+const double _widthShare = 0.28;
+const double _heightShare = 0.14;
+
+/// Extra weight for the very thin letters, in em (0 = exactly like the font).
+const double _embolden = 0.003;
+
+// Geometry is computed once per screen size, not every frame.
+_NameGeo? _geoCache;
+
+_NameGeo _nameGeometry(Size size) {
+  final cached = _geoCache;
+  if (cached != null && cached.size == size) return cached;
+
+  final double inkW = _inkRightEm - _inkLeftEm;
+  final double inkH = _inkBottomEm - _inkTopEm;
+  final bool narrow = size.width < 700;
+  final double fs = math.min<double>(
+    size.width * (narrow ? 0.62 : _widthShare) / inkW,
+    size.height * (narrow ? 0.16 : _heightShare) / inkH,
+  );
+
+  // origin of the text (start of the baseline) so the ink is dead centre
+  final double ox = (size.width - inkW * fs) / 2 - _inkLeftEm * fs;
+  final double by = size.height / 2 - ((_inkTopEm + _inkBottomEm) / 2) * fs;
+
+  // ── the real letters: one Path per contour, then the whole name ──
+  final subs = <Path>[];
+  Path cur = Path();
+  int i = 0;
+  while (i < _outline.length) {
+    final int op = _outline[i].toInt();
+    i++;
+    switch (op) {
+      case 0:
+        cur = Path();
+        subs.add(cur);
+        cur.moveTo(ox + _outline[i] * fs, by + _outline[i + 1] * fs);
+        i += 2;
+        break;
+      case 1:
+        cur.lineTo(ox + _outline[i] * fs, by + _outline[i + 1] * fs);
+        i += 2;
+        break;
+      case 3:
+        cur.cubicTo(
+          ox + _outline[i] * fs,
+          by + _outline[i + 1] * fs,
+          ox + _outline[i + 2] * fs,
+          by + _outline[i + 3] * fs,
+          ox + _outline[i + 4] * fs,
+          by + _outline[i + 5] * fs,
+        );
+        i += 6;
+        break;
+      default:
+        cur.close();
+        break;
+    }
+  }
+  final shape = Path();
+  for (final p in subs) {
+    shape.addPath(p, Offset.zero);
+  }
+
+  // ── the pen strokes in screen space ──
+  final strokes = <_S>[];
+  for (final s in _penStrokes) {
+    final int n = s.d.length ~/ 3;
+    final pts = <Offset>[];
+    final ws = <double>[];
+    final cum = <double>[];
+    double run = 0;
+    for (int j = 0; j < n; j++) {
+      final p = Offset(ox + s.d[j * 3] * fs, by + s.d[j * 3 + 1] * fs);
+      if (j > 0) run += (p - pts.last).distance;
+      pts.add(p);
+      cum.add(run);
+      ws.add(s.d[j * 3 + 2] * fs);
+    }
+    strokes.add(_S(pts, ws, cum, run));
+  }
+  // pen lifts: the further the next stroke, the longer the pen travels
+  double total = 0;
+  for (int k = 0; k < strokes.length; k++) {
+    total += strokes[k].len;
+    if (k < strokes.length - 1) {
+      final double dist =
+          (strokes[k + 1].pts.first - strokes[k].pts.last).distance;
+      strokes[k].gap = math.max<double>(dist * 0.55, fs * 0.015);
+      total += strokes[k].gap;
+    }
+  }
+
+  final double left = ox + _inkLeftEm * fs;
+  final double right = ox + _inkRightEm * fs;
+  final double top = by + _inkTopEm * fs;
+  final double bottom = by + _inkBottomEm * fs;
+
+  // ── one picture per letter, drawn from that letter's own contours ──
+  final letters = <_Letter>[];
+  for (final group in _letterContours) {
+    final lp = Path();
+    for (final si in group) {
+      lp.addPath(subs[si], Offset.zero);
+    }
+    final bounds = lp.getBounds();
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    _paintShape(c, lp, fs, 0.5, _embolden);
+    letters.add(_Letter(rec.endRecording(), bounds.center.dx, bounds.width));
+  }
+
+  return _geoCache = _NameGeo(
+      size, shape, fs, left, right, top, bottom, strokes, total, letters);
+}
+
+class _ThreadPainter extends CustomPainter {
+  final double write;
+  final double pulse;
+
+  _ThreadPainter({required this.write, required this.pulse});
+
+  static const Color _glow = AppColors.orange;
+  static const Color _tip = AppColors.white;
+
+  /// Point on stroke [s] at distance [d] along it.
+  static Offset _pointAt(_S s, double d) {
+    if (d <= 0) return s.pts.first;
+    for (int j = 1; j < s.pts.length; j++) {
+      if (s.cum[j] >= d) {
+        final double seg = s.cum[j] - s.cum[j - 1];
+        final double t = seg <= 0 ? 0.0 : (d - s.cum[j - 1]) / seg;
+        return Offset.lerp(s.pts[j - 1], s.pts[j], t)!;
+      }
+    }
+    return s.pts.last;
+  }
+
+  void _paintName(Canvas canvas, _NameGeo g) =>
+      _paintShape(canvas, g.shape, g.fontSize, pulse, _embolden);
+
+  Rect _layer(_NameGeo g, double m) =>
+      Rect.fromLTRB(g.left - m, g.top - m, g.right + m, g.bottom + m);
+
+  /// The name writes itself: ink shows only where the pen has already
+  /// travelled ([dist]). Returns the current pen-tip position.
+  Offset? _drawSigned(Canvas canvas, _NameGeo g, double dist) {
+    final layer = _layer(g, g.fontSize * 0.3);
+
+    canvas.saveLayer(layer, Paint()); // ink layer
+    _paintName(canvas, g);
+
+    // the pen's path is the mask for the ink
+    canvas.saveLayer(layer, Paint()..blendMode = BlendMode.dstIn);
+    final pen = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = Colors.white;
+
+    Offset? tip;
+    double cum = 0;
+    for (int i = 0; i < g.strokes.length; i++) {
+      final s = g.strokes[i];
+      final double drawn = (dist - cum).clamp(0.0, s.len).toDouble();
+      if (drawn > 0) {
+        for (int j = 1; j < s.pts.length; j++) {
+          pen.strokeWidth = s.w[j];
+          if (s.cum[j] <= drawn) {
+            canvas.drawLine(s.pts[j - 1], s.pts[j], pen);
+          } else {
+            canvas.drawLine(s.pts[j - 1], _pointAt(s, drawn), pen);
+            break;
+          }
+        }
+      }
+
+      if (dist >= cum && dist <= cum + s.len) {
+        // pen is on the paper in this stroke
+        tip = _pointAt(s, drawn);
+      } else if (dist > cum + s.len &&
+          dist < cum + s.len + s.gap &&
+          i < g.strokes.length - 1) {
+        // pen is lifted, travelling to the start of the next stroke
+        final t = (dist - cum - s.len) / s.gap;
+        tip = Offset.lerp(s.pts.last, g.strokes[i + 1].pts.first, t);
+      }
+      cum += s.len + s.gap;
+    }
+    canvas.restore(); // mask applied
+    canvas.restore(); // ink layer composited
+    return tip;
+  }
+
+  void _drawTip(Canvas canvas, Offset pos, double r) {
+    canvas.drawCircle(
+      pos,
+      r * 1.8,
+      Paint()
+        ..color = _glow.withOpacity(0.35 + 0.15 * pulse)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 1.1),
+    );
+    canvas.drawCircle(pos, r * 0.6, Paint()..color = _tip);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = _nameGeometry(size);
+    final tipR = (g.fontSize * 0.012).clamp(1.4, 3.0).toDouble();
+
+    final wp = ((write - 0.04) / 0.96).clamp(0.0, 1.0).toDouble();
+    if (wp <= 0) return;
+
+    if (wp >= 1) {
+      // finished: the complete name (holds until it breaks into letters)
+      _paintName(canvas, g);
+      return;
+    }
+
+    // steady pen: gentle ease in and out
+    final p = Curves.easeInOutQuad.transform(wp);
+    final tip = _drawSigned(canvas, g, p * g.total);
+
+    // in the last moments the finished name melts in, so no tiny edge
+    // of the letters is ever missed by the pen
+    if (wp > 0.94) {
+      final double a = ((wp - 0.94) / 0.06).clamp(0.0, 1.0).toDouble();
+      canvas.saveLayer(
+        _layer(g, g.fontSize * 0.3),
+        Paint()..color = Color.fromRGBO(0, 0, 0, a),
+      );
+      _paintName(canvas, g);
+      canvas.restore();
+    }
+    if (tip != null) _drawTip(canvas, tip, tipR);
+  }
+
+  @override
   bool shouldRepaint(_ThreadPainter old) =>
-      old.write != write || old.pull != pull || old.pulse != pulse;
+      old.write != write || old.pulse != pulse;
 }
